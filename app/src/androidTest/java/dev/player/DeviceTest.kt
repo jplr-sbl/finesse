@@ -135,7 +135,7 @@ class DeviceTest {
                     p.release()
                 }
             }
-            cr.delete(songUri, null, null)
+            runCatching { cr.delete(songUri, null, null) }
             lib.edit { c ->
                 c.keys().asSequence().toList().forEach { c.remove(it) }
                 val old = org.json.JSONObject(previous)
