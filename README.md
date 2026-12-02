@@ -63,3 +63,9 @@ The published APK installs alongside 1.2. Export a backup from your installed ve
 - Swipe Now Playing between Artwork, Lyrics and Queue. Change the placement of the playback controls in Settings.
 
 The 1.4 APK installs alongside earlier builds. Export and restore a Player backup to move settings and playlists, then reselect your music folder.
+
+## Player 1.5 offline tools
+
+Analyze local audio from Settings → Listening to populate High Energy, Late Night and Deep Cuts. The analysis estimates tempo and energy from a short sample and runs on the phone. Playlists support folders and Home pinning. Customize song swipes under Listening. The SD-card scan report suggests likely moves for review. The recap can be shared as a PNG. Android media controls offer Song Radio where the system displays the custom action.
+
+Install 1.5 alongside earlier versions and migrate via a Player backup. Keep the release application ID and private signing identity for future updates. CI builds and tests the unsigned standalone APK. Sign it privately before replacing the public download.

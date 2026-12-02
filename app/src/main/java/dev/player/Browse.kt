@@ -41,7 +41,7 @@ fun Home(u: Ui) {
         }
         item {
             val playlists = u.c.obj("lists")
-            val pinned = playlists.keys().asSequence().take(2).map { id ->
+            val pinned = u.c.arr("pinnedPlaylists").strings().filter{playlists.has(it)}.take(4).map { id ->
                 val list = playlists.obj(id)
                 HomeShortcut(list.str("name"),list.arr("ids").strings().firstNotNullOfOrNull(u::find),"lists") {
                     u.openGroup("Playlist",id,list.str("name"))
@@ -178,6 +178,7 @@ fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", onTap: (()
     }
     Row(
         Modifier.fillMaxWidth()
+            .queueSwipe(u,s)
             .background(
                 if (selected) LocalAccent.current.copy(alpha = .14f) else Color.Transparent,
                 Round,
@@ -535,6 +536,9 @@ fun Ui.playlistMenu(id: String) {
     menu(list.str("name")) {
         if(list.has("rule"))Action("Edit smart rules",{smartPlaylist(id)})
         Action("Design playlist cover",{coverDesigner(id)})
+        Action("Move to folder",{playlistFolder(id)})
+        val pinned=id in c.arr("pinnedPlaylists").strings()
+        Action(if(pinned)"Unpin from Home" else "Pin to Home",{lib.toggle("pinnedPlaylists",id);dialog=null})
         Action(
             "Rename",
             {
@@ -604,9 +608,11 @@ fun Ui.playlistMenu(id: String) {
 @Composable
 fun Playlists(u: Ui) {
     val lists = u.c.obj("lists")
+    var folder by remember { mutableStateOf("All playlists") }
     LazyColumn {
         item {
             Heading("Playlists")
+            Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}
             TextButton({u.smartPlaylist()}) { Text("New smart playlist") }
             Row {
                 TextButton({ u.ask("Playlist name") { u.lib.playlist(it, emptyList()) } }) {
@@ -643,7 +649,7 @@ fun Playlists(u: Ui) {
         }
         if (lists.length() == 0)
             item { Hint("Create a playlist or import an M3U from your music folder.") }
-        items(lists.keys().asSequence().toList()) { id ->
+        items(lists.keys().asSequence().filter { folder=="All playlists" || lists.obj(it).str("folder")==folder }.toList()) { id ->
             val pl = lists.obj(id)
             val count = u.playlistTracks(pl).size
             Row(
@@ -655,7 +661,7 @@ fun Playlists(u: Ui) {
                 PlaylistCover(u,pl,Modifier.size(58.dp).clip(Round))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Line(pl.str("name"), bold = true)
-                    Line("$count tracks" + if(pl.has("rule")) " · Smart" else "", color = Muted)
+                    Line(listOf("$count tracks",if(pl.has("rule")) "Smart" else "",pl.str("folder")).filter{it.isNotBlank()}.joinToString(" · "), color = Muted)
                 }
                 Tool("more", "Playlist options", { u.playlistMenu(id) })
             }

@@ -90,6 +90,23 @@ fun Ui.daily():List<Pick>{
     }
     return picks(library,c,null,"Daily mix",50,date.hashCode().toLong())
 }
+fun Ui.moodTracks(mood:String):List<Song>{
+    val profiles=c.obj("audioProfiles")
+    val history=c.obj("history")
+    val ranked=library.filter{!it.online && it.available && profiles.obj(it.id).optDouble("energy",0.0)>0}.map { song ->
+        val profile=profiles.obj(song.id)
+        val bpm=profile.optInt("bpm")
+        val energy=profile.optDouble("energy",0.0)
+        val score=when(mood){
+            "High Energy" -> energy + bpm/600.0
+            "Late Night" -> -energy - (if(bpm==0)110 else bpm)/600.0
+            else -> -history.obj(song.id).optInt("count").toDouble()
+        }
+        song to score
+    }
+    return ranked.sortedByDescending{it.second}.take(35).map{it.first}
+}
+
 fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,label=name))}
 @Composable fun MixHome(u:Ui){
     val songs=u.library.filter{it.available&&!it.online}
@@ -114,6 +131,15 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
         item{MixTile("Rediscover","${rediscover.size} songs",rediscover){u.mixPage("Rediscover")}}
         item{MixTile("Never played","${unheard.size} songs",unheard){u.mixPage("Never played")}}
     }
+    if(u.c.obj("audioProfiles").length()>0) {
+        Heading("Mixes by mood")
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            items(listOf("High Energy","Late Night","Deep Cuts")){ mood ->
+                val tracks=u.moodTracks(mood)
+                MixTile(mood,"${tracks.size} songs",tracks){u.mixPage(mood)}
+            }
+        }
+    }
     Action("Listening recap",{u.nav(Page("Listening recap"))},YearMonth.now().toString())
 }
 @Composable fun MixScreen(u:Ui){
@@ -125,6 +151,8 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
     val rows=remember(u.library,u.c,key,salt){
         when(mode){
             "Daily mix"->u.daily()
+            "High Energy","Late Night","Deep Cuts"->u.moodTracks(mode).filter{it.id !in u.c.obj("hiddenPicks").arr(key).strings()}
+                .map{Pick(it,"Based on tempo, energy and your listening history")}
             "Never played","Rediscover"->u.library.filter{it.available&&!it.online && it.id !in u.c.obj("hiddenPicks").arr(key).strings()}.filter{
                 val last=hist.obj(it.id).optLong("at")
                 if(mode=="Never played")last==0L else last>0 && System.currentTimeMillis()-last>7*DAY
@@ -159,6 +187,11 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
         if(top.isEmpty())Hint("Your recap starts with your next play.")
         else{Action(stamp(songs.sumOf{data.obj(it.id).optLong("ms")})+" listened",{listen(top)},"Play this month's music")
             rediscovered?.let{Action("Biggest rediscovery · "+it.title,{listen(listOf(it))})}
+            Action("Share recap card",{
+                val minutes=songs.sumOf{data.obj(it.id).optLong("ms")}/60000
+                val duration=if(minutes>=60)"${minutes/60}h ${minutes%60}m" else "${minutes}m"
+                u.shareRecap(month,duration,top.first().title,artists.map{it.key.ifBlank{"Unknown artist"}})
+            })
             Heading("Top artists")}}
         items(artists.take(5)){(artist,list)->Action(artist.ifBlank{"Unknown artist"},{listen(list)})}
         item{if(top.isNotEmpty())Heading("Most played")}

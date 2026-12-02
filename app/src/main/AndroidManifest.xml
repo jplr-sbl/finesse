@@ -12,6 +12,9 @@
   <service android:name=".Playback" android:exported="false" android:foregroundServiceType="mediaPlayback">
    <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
   </service>
+  <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.recaps" android:exported="false" android:grantUriPermissions="true">
+   <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/recap_share"/>
+  </provider>
   <receiver android:name=".MusicWidget" android:exported="false">
    <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>

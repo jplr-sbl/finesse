@@ -10,17 +10,16 @@ android {
         applicationId = "dev.player.music"
         minSdk = 28
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         create("standalone") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".sessions"
+            applicationIdSuffix = ".release"
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }

@@ -146,8 +146,34 @@ class Playback : MediaSessionService() {
                     setHandleAudioBecomingNoisy(true)
                     setWakeMode(C.WAKE_MODE_LOCAL)
                 }
+        val radio=SessionCommand("dev.player.START_RADIO",android.os.Bundle.EMPTY)
+        val radioButton=CommandButton.Builder(CommandButton.ICON_RADIO)
+            .setDisplayName("Start song radio").setSessionCommand(radio).build()
         session =
             MediaSession.Builder(this, player)
+                .setCustomLayout(listOf(radioButton))
+                .setCallback(object : MediaSession.Callback {
+                    override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                        val defaults=MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        if(session.isMediaNotificationController(controller) || controller.isTrusted || controller.packageName==packageName)defaults.add(radio)
+                        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                            .setAvailableSessionCommands(defaults.build()).build()
+                    }
+
+                    override fun onCustomCommand(session:MediaSession,controller:MediaSession.ControllerInfo,
+                        command:SessionCommand,args:android.os.Bundle):com.google.common.util.concurrent.ListenableFuture<SessionResult> {
+                        val seed=lib.songs.value[player.currentMediaItem?.mediaId]
+                        if(command!=radio || seed==null)return com.google.common.util.concurrent.Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                        val next=picks(lib.songs.value.values.map { lib.shown(it) },lib.config.value,seed,"radio:"+seed.id,lib.config.value.optInt("surprise",45),System.currentTimeMillis())
+                        if(next.isNotEmpty()){
+                            val index=player.currentMediaItemIndex
+                            if(index+1<player.mediaItemCount)player.removeMediaItems(index+1,player.mediaItemCount)
+                            player.shuffleModeEnabled=false
+                            player.addMediaItems(next.map { it.song.item() })
+                        }
+                        return com.google.common.util.concurrent.Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                    }
+                })
                 .setSessionActivity(
                     PendingIntent.getActivity(
                         this,

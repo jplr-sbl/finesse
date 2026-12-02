@@ -128,6 +128,9 @@ data class Entry(
 )
 
 class Library(val ctx: Context) {
+    val audioScanRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+    val audioScanProgress = MutableStateFlow("")
+    val scanSummary = MutableStateFlow("")
     private val database = SongDb(ctx)
     val prefs = ctx.getSharedPreferences("player", Context.MODE_PRIVATE)
     val songs = MutableStateFlow<Map<String, Song>>(emptyMap())
@@ -243,6 +246,7 @@ class Library(val ctx: Context) {
             try {
                 initialized.await()
                 while (pending.getAndSet(false)) {
+                    val before = songs.value
                     val errors = mutableListOf<String>()
                     config.value.arr("roots").strings().forEach { root ->
                         try {
@@ -258,6 +262,12 @@ class Library(val ctx: Context) {
                             )
                         }
                     }
+                    val after=songs.value
+                    val added=after.values.count{ !it.online && it.available && it.id !in before }
+                    val missing=after.values.count{ !it.online && !it.available && before[it.id]?.available==true }
+                    val moved=moveSuggestions(after.values).count{!config.value.obj("reconnected").has(it.first.id)}
+                    if(added>0 || missing>0 || moved>0 || scanSummary.value.isBlank())
+                        scanSummary.value="$added added · $missing newly unavailable · $moved possible moves"
                     progress.value = errors.joinToString("\n")
                 }
             } finally {
