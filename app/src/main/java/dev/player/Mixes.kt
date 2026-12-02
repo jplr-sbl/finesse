@@ -61,7 +61,7 @@ fun picks(pool:List<Song>, c:JSONObject, seed:Song?, mix:String, surprise:Int, s
         val recent=now-hist.obj(s.id).optLong("at")<DAY
         val familiar=(if(s.id in favorites)4 else 0)+minOf(plays,5)
         val why=when{together>0->"You play these artists together";same->"Same artist as your seed";genre->"Shares the genre "+s.genre;s.id in favorites->"From your favorites";plays==0->"New to your listening history";else->"From your listening history"}
-        val score=random.nextDouble()*5 + (if(same)5 else 0)+(if(genre)3 else 0)+minOf(together,5)+familiar*(1-surprise/100.0)+(if(plays==0)surprise/13.0 else 0)+feedback.optInt(s.id)*4+(affinities[s.artist]?:0)-month.obj(s.id).optInt("skips").coerceAtMost(5)-(if(recent)3 else 0)
+        val score=random.nextDouble()*5 + (if(same)5 else 0)+(if(genre)3 else 0)+minOf(together,5)+familiar*(1-surprise/100.0)+(if(plays==0)surprise/13.0 else 0.0)+feedback.optInt(s.id)*4+(affinities[s.artist]?:0)-month.obj(s.id).optInt("skips").coerceAtMost(5)-(if(recent)3 else 0)
         score to Pick(s,why)
     }.sortedByDescending{it.first}.map{it.second}.toMutableList()
     return buildList{

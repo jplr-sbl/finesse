@@ -130,6 +130,21 @@ class DeviceTest {
                 p.pause()
                 p.seekTo(0, 3000)
             }
+            val next = s.copy(id="next-"+s.id, title="Radio follow-up")
+            lib.save(listOf(next))
+            ins.runOnMainSync {
+                p.setMediaItem(s.item())
+                p.prepare()
+                p.seekTo(s.duration-650)
+                p.play()
+            }
+            until("Autoplay did not continue with another local file"){
+                var advanced=false
+                ins.runOnMainSync { advanced=p.currentMediaItem?.mediaId==next.id && p.isPlaying }
+                advanced
+            }
+            ins.runOnMainSync { p.pause() }
+            Assert.assertTrue(lib.config.value.obj("months").length()>0)
             val list = lib.playlist("fixture", listOf(s.id))
             lib.toggle("favorites", s.id)
             val backup = ByteArrayOutputStream().also(lib::exportBackup).toByteArray()
