@@ -27,6 +27,7 @@ val appearanceKeys =
     listOf(
         "theme",
         "accent",
+        "backdrop", "wallpaper", "backdropStrength",
         "corners",
         "compact",
         "textScale",
@@ -57,6 +58,7 @@ fun Settings(u: Ui) {
             Toggle("Smart shuffle · space artists and recent tracks",c.optBoolean("smartShuffle",true)){u.lib.set("smartShuffle",it)}
             Toggle("Smart autoplay after the queue",c.optBoolean("autoplay",true)){u.lib.set("autoplay",it)}
             Heading("Appearance")
+            BackgroundSettings(u)
             Pills(listOf("Sleeve", "OLED", "Studio"), theme) { v ->
                 u.lib.edit {
                     it.put("theme", v)

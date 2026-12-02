@@ -40,6 +40,8 @@ fun Library.exportBackup(out: OutputStream) {
             }
         }
     }
+    portable(c,"wallpaper")
+    c.obj("presets").let { m -> m.keys().forEach { portable(m.obj(it),"wallpaper") } }
     c.obj("edits").let { m -> m.keys().forEach { portable(m.obj(it), "art") } }
     c.obj("lists").let { m -> m.keys().forEach { portable(m.obj(it), "cover") } }
     val meta =
@@ -95,6 +97,8 @@ fun Library.importBackup(input: InputStream) {
             if (bytes != null) m.put(key, cacheCover("restore-$name", bytes)) else m.remove(key)
         }
     }
+    restore(c,"wallpaper")
+    c.obj("presets").let { m -> m.keys().forEach { restore(m.obj(it),"wallpaper") } }
     c.obj("edits").let { m -> m.keys().forEach { restore(m.obj(it), "art") } }
     c.obj("lists").let { m -> m.keys().forEach { restore(m.obj(it), "cover") } }
     val streams =

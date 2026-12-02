@@ -385,9 +385,11 @@ fun App(activity: MainActivity, lib: Library) {
                 u.back()
             }
             val holder = rememberSaveableStateHolder()
+            Box(Modifier.fillMaxSize()){
+            Backdrop(u,Modifier.fillMaxSize())
             Scaffold(
                 modifier = Modifier.fillMaxSize().systemBarsPadding(),
-                containerColor = bg,
+                containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
                 snackbarHost = { SnackbarHost(u.snack) },
                 bottomBar = {
@@ -484,6 +486,7 @@ fun App(activity: MainActivity, lib: Library) {
                         }
                     }
                 }
+            }
             }
             if (u.dialog != null)
                 AlertDialog(

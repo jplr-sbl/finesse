@@ -43,3 +43,7 @@ The JVM suite exercises search and playlist matching with 1,200 synthetic entrie
 Daily Mix, Song Radio, Rediscover, Never Played and monthly listening recaps work offline. Tap a song’s menu to start radio. Adjust Familiar / Surprise me, tune individual picks, or save a mix as a playlist. Smart shuffle and autoplay defaults are in Settings. Queue also has a session-only autoplay switch. Recap time and skip tracking start with this version.
 
 The 1.1 download installs alongside 1.0 because it uses a new signing identity. Export your backup from the old app, restore it in 1.1 and reselect your music folder to carry your library preferences over.
+
+## Player 1.2 appearance
+
+Home has swipeable cover cards for Daily Mix, Song Radio, artist mixes ranked using listening history and collection size, Rediscover and Never Played. In Settings → Appearance, choose Aurora, Midnight, Ember, Album glow, Photo or Solid. Use the intensity slider to preview your choice. Background choices and custom photos are included in presets and backups. This build installs alongside 1.1. Export your old backup and import it into the new app, then reselect your music folder.

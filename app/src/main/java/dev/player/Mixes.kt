@@ -98,13 +98,22 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
     LaunchedEffect(daily){val day=LocalDate.now().toString()
         if(daily.isNotEmpty() && u.c.obj("daily").str("day")!=day)u.lib.set("daily",JSONObject().put("day",day).put("rows",JSONArray(daily.map{JSONObject().put("id",it.song.id).put("why",it.reason)})))}
     Heading("Made for you")
-    Row(Modifier.fillMaxWidth().clickable{u.mixPage("Daily mix")}.padding(vertical=8.dp)){
-        Column{daily.distinctBy{it.song.albumKey}.take(4).chunked(2).forEach{pair->Row{pair.forEach{Cover(it.song,Modifier.size(36.dp))}}}}
-        Column(Modifier.padding(start=12.dp)){Line("Daily mix",bold=true);Hint(daily.map{it.song.artist}.filter{it.isNotBlank()}.distinct().take(3).joinToString(" · ").ifBlank{"A fresh mix from your files"})}
+    val seed=u.current?.takeIf{!it.online}?:daily.firstOrNull()?.song?:songs.first()
+    val byArtist=songs.filter{it.artist.isNotBlank()}.groupBy{it.artist}.entries
+        .sortedByDescending{(_,items)->items.sumOf{u.c.obj("history").obj(it.id).optInt("count")}*4+items.size}
+    LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=10.dp)){
+        item{MixTile("Daily mix",daily.map{it.song.artist}.filter{it.isNotBlank()}.distinct().take(2).joinToString(" · ").ifBlank{"Your library"},daily.map{it.song}){u.mixPage("Daily mix")}}
+        item{MixTile("Song radio",seed.title,listOf(seed)){u.mixPage("Song radio",seed.id)}}
+        items(byArtist.take(5)){(artist,tracks)->MixTile("$artist mix","Artist radio",tracks){u.mixPage("Song radio",tracks.first().id)}}
     }
-    Action("Song radio",{val s=u.current?:daily.firstOrNull()?.song?:songs.first();u.mixPage("Song radio",s.id)},"Start with "+(u.current?:daily.firstOrNull()?.song?:songs.first()).title)
     Heading("Back in rotation")
-    Row{TextButton({u.mixPage("Rediscover")}){Text("Rediscover")};TextButton({u.mixPage("Never played")}){Text("Never played")}}
+    val history=u.c.obj("history")
+    val rediscover=songs.filter{val at=history.obj(it.id).optLong("at");at>0 && System.currentTimeMillis()-at>7*DAY}
+    val unheard=songs.filter{history.obj(it.id).optInt("count")==0}
+    LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=10.dp)){
+        item{MixTile("Rediscover","${rediscover.size} songs",rediscover){u.mixPage("Rediscover")}}
+        item{MixTile("Never played","${unheard.size} songs",unheard){u.mixPage("Never played")}}
+    }
     Action("Listening recap",{u.nav(Page("Listening recap"))},YearMonth.now().toString())
 }
 @Composable fun MixScreen(u:Ui){
