@@ -49,7 +49,7 @@ class DeviceTest {
             )
         val previous = lib.config.value.toString()
         var controller: MediaController? = null
-        ins.uiAutomation.adoptShellPermissionIdentity("android.permission.MANAGE_DOCUMENTS")
+        val activity = ins.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             cr.openOutputStream(songUri)!!.use { out ->
                 ins.context.assets.open("station.mp3").use { it.copyTo(out) }
@@ -60,6 +60,25 @@ class DeviceTest {
                 null,
                 null,
             )
+            val initial = DocumentsContract.buildDocumentUriUsingTree(root, DocumentsContract.getTreeDocumentId(root))
+            ins.runOnMainSync {
+                activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial), 42)
+            }
+            fun clickLabel(text: String) {
+                until("Folder picker did not show $text") {
+                    val nodes = ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(text).orEmpty()
+                    nodes.any { child ->
+                        var node: android.view.accessibility.AccessibilityNodeInfo? = child
+                        while (node != null && !node.isClickable) node = node.parent
+                        node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
+                    }
+                }
+            }
+            clickLabel("Use this folder")
+            clickLabel("Allow")
+            until("Folder grant was not delivered") {
+                runCatching { cr.takePersistableUriPermission(root, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isSuccess
+            }
             lib.addRoot(root)
             until("SD-style folder scan failed: " + lib.progress.value) {
                 lib.songs.value.values.any {
@@ -122,7 +141,7 @@ class DeviceTest {
                 val old = org.json.JSONObject(previous)
                 old.keys().forEach { c.put(it, old.get(it)) }
             }
-            ins.uiAutomation.dropShellPermissionIdentity()
+            ins.runOnMainSync { activity.finish() }
         }
     }
 }
