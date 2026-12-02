@@ -312,6 +312,8 @@ fun QueueScreen(u: Ui) {
     LazyColumn {
         item {
             Heading("Up next")
+            u.service?.let{svc-> Toggle("Allow autoplay this session",svc.sessionAutoplay){svc.sessionAutoplay=it}}
+            if(u.p?.mediaItemCount==1) Hint("Add songs or let autoplay continue when this track ends.")
             Caps("$count tracks")
             Row {
                 TextButton(

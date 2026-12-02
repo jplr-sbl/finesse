@@ -53,6 +53,9 @@ fun Settings(u: Ui) {
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         item {
+            Heading("Listening")
+            Toggle("Smart shuffle · space artists and recent tracks",c.optBoolean("smartShuffle",true)){u.lib.set("smartShuffle",it)}
+            Toggle("Smart autoplay after the queue",c.optBoolean("autoplay",true)){u.lib.set("autoplay",it)}
             Heading("Appearance")
             Pills(listOf("Sleeve", "OLED", "Studio"), theme) { v ->
                 u.lib.edit {

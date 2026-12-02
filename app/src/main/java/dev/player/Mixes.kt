@@ -1,0 +1,158 @@
+package dev.player
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.random.Random
+
+private const val DAY = 86400000L
+fun Library.recordListening(id:String, millis:Long, start:Boolean=false, skip:Boolean=false, previous:String="") {
+    if(id.isEmpty()) return
+    val now=System.currentTimeMillis()
+    edit { c ->
+        val months=c.obj("months")
+        val month=YearMonth.now().toString()
+        val tracks=months.obj(month)
+        val row=tracks.obj(id)
+        row.put("ms",row.optLong("ms")+millis)
+        if(start) {
+            row.put("starts",row.optInt("starts")+1)
+            val last=c.obj("history").obj(id).optLong("at")
+            if(last>0) row.put("gap",maxOf(row.optLong("gap"),now-last))
+            val artists=c.obj("pairs")
+            val from=songs.value[previous]?.artist.orEmpty()
+            val to=songs.value[id]?.artist.orEmpty()
+            if(from.isNotBlank() && to.isNotBlank() && from!=to){
+                val neighbors=artists.obj(from)
+                neighbors.put(to,neighbors.optInt(to)+1)
+                artists.put(from,neighbors)
+                c.put("pairs",artists)
+            }
+        }
+        if(skip) row.put("skips",row.optInt("skips")+1)
+        tracks.put(id,row); months.put(month,tracks); c.put("months",months)
+    }
+}
+
+data class Pick(val song:Song,val reason:String)
+fun picks(pool:List<Song>, c:JSONObject, seed:Song?, mix:String, surprise:Int, salt:Long, limit:Int=35):List<Pick>{
+    val random=Random(salt)
+    val favorites=c.arr("favorites").strings().toSet()
+    val hist=c.obj("history")
+    val month=c.obj("months").obj(YearMonth.now().toString())
+    val feedback=c.obj("votes")
+    val hidden=c.obj("hiddenPicks").arr(mix).strings().toSet()
+    val now=System.currentTimeMillis()
+    val neighbors=c.obj("pairs").obj(seed?.artist.orEmpty())
+    val affinities=pool.groupBy{it.artist}.mapValues{(_,songs)->songs.sumOf{feedback.optInt(it.id)}.coerceIn(-4,4)}
+    val ranked=pool.filter{it.available&&!it.online&&it.id!=seed?.id&&it.id !in hidden}.map{s->
+        val plays=hist.obj(s.id).optInt("count")
+        val same=seed?.artist?.isNotBlank()==true && seed.artist.equals(s.artist,true)
+        val genre=seed?.genre?.isNotBlank()==true && seed.genre.equals(s.genre,true)
+        val together=neighbors.optInt(s.artist)
+        val recent=now-hist.obj(s.id).optLong("at")<DAY
+        val familiar=(if(s.id in favorites)4 else 0)+minOf(plays,5)
+        val why=when{together>0->"You play these artists together";same->"Same artist as your seed";genre->"Shares the genre "+s.genre;s.id in favorites->"From your favorites";plays==0->"New to your listening history";else->"From your listening history"}
+        val score=random.nextDouble()*5 + (if(same)5 else 0)+(if(genre)3 else 0)+minOf(together,5)+familiar*(1-surprise/100.0)+(if(plays==0)surprise/13.0 else 0)+feedback.optInt(s.id)*4+(affinities[s.artist]?:0)-month.obj(s.id).optInt("skips").coerceAtMost(5)-(if(recent)3 else 0)
+        score to Pick(s,why)
+    }.sortedByDescending{it.first}.map{it.second}.toMutableList()
+    return buildList{
+        while(size<limit && ranked.isNotEmpty()){
+            val last=lastOrNull()?.song?.artist ?: seed?.artist
+            val ix=ranked.indexOfFirst{it.song.artist!=last}.coerceAtLeast(0)
+            add(ranked.removeAt(ix))
+        }
+    }
+}
+fun smartOrder(songs:List<Song>,recent:Set<String>,random:Random=Random.Default):List<Song>{
+    val remaining=songs.filter{it.available}.shuffled(random).sortedBy{it.id in recent}.toMutableList()
+    return buildList{while(remaining.isNotEmpty()){
+        val artist=lastOrNull()?.artist
+        val i=remaining.indexOfFirst{it.artist!=artist}.coerceAtLeast(0)
+        add(remaining.removeAt(i))
+    }}
+}
+fun Ui.daily():List<Pick>{
+    val date=LocalDate.now().toString()
+    val cache=c.obj("daily")
+    val hidden=c.obj("hiddenPicks").arr("Daily mix").strings()
+    if(cache.str("day")==date && cache.arr("rows").length()>0){
+        val saved=cache.arr("rows").objects().mapNotNull{r->find(r.str("id"))?.takeIf{it.available && it.id !in hidden}?.let{Pick(it,r.str("why"))}}
+        if(saved.isNotEmpty())return saved
+    }
+    return picks(library,c,null,"Daily mix",50,date.hashCode().toLong())
+}
+fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,label=name))}
+@Composable fun MixHome(u:Ui){
+    val songs=u.library.filter{it.available&&!it.online}
+    if(songs.isEmpty())return
+    val daily=remember(songs,u.c,LocalDate.now()){u.daily()}
+    LaunchedEffect(daily){val day=LocalDate.now().toString()
+        if(daily.isNotEmpty() && u.c.obj("daily").str("day")!=day)u.lib.set("daily",JSONObject().put("day",day).put("rows",JSONArray(daily.map{JSONObject().put("id",it.song.id).put("why",it.reason)})))}
+    Heading("Made for you")
+    Row(Modifier.fillMaxWidth().clickable{u.mixPage("Daily mix")}.padding(vertical=8.dp)){
+        Column{daily.distinctBy{it.song.albumKey}.take(4).chunked(2).forEach{pair->Row{pair.forEach{Cover(it.song,Modifier.size(36.dp))}}}}
+        Column(Modifier.padding(start=12.dp)){Line("Daily mix",bold=true);Hint(daily.map{it.song.artist}.filter{it.isNotBlank()}.distinct().take(3).joinToString(" · ").ifBlank{"A fresh mix from your files"})}
+    }
+    Action("Song radio",{val s=u.current?:daily.firstOrNull()?.song?:songs.first();u.mixPage("Song radio",s.id)},"Start with "+(u.current?:daily.firstOrNull()?.song?:songs.first()).title)
+    Heading("Back in rotation")
+    Row{TextButton({u.mixPage("Rediscover")}){Text("Rediscover")};TextButton({u.mixPage("Never played")}){Text("Never played")}}
+    Action("Listening recap",{u.nav(Page("Listening recap"))},YearMonth.now().toString())
+}
+@Composable fun MixScreen(u:Ui){
+    val mode=u.page.kind;val seed=u.find(u.page.key)
+    val key=if(seed==null)mode else "radio:"+seed.id
+    var dial by remember(key){mutableFloatStateOf(u.c.optInt("surprise",45).toFloat())}
+    val salt=remember(key){System.currentTimeMillis()}
+    val hist=u.c.obj("history")
+    val rows=remember(u.library,u.c,key,salt){
+        when(mode){
+            "Daily mix"->u.daily()
+            "Never played","Rediscover"->u.library.filter{it.available&&!it.online && it.id !in u.c.obj("hiddenPicks").arr(key).strings()}.filter{
+                val last=hist.obj(it.id).optLong("at")
+                if(mode=="Never played")last==0L else last>0 && System.currentTimeMillis()-last>7*DAY
+            }.sortedByDescending{hist.obj(it.id).optInt("count")+if(it.id in u.c.arr("favorites").strings())10 else 0}.map{Pick(it,if(mode=="Never played")"Waiting for its first play" else "At least a week since your last play")}
+            else->picks(u.library,u.c,seed,key,u.c.optInt("surprise",45),salt)
+        }
+    }
+    val tracks=listOfNotNull(seed?.takeIf{it.available})+rows.map{it.song}
+    LazyColumn{item{Heading(mode);if(seed!=null){Hint("Based on "+seed.title+" · "+seed.artist);Caps("Familiar   /   Surprise me");Slider(dial,{dial=it},valueRange=0f..100f,onValueChangeFinished={u.lib.set("surprise",dial.toInt())})}
+        Row{TextButton({tracks.firstOrNull()?.let{u.p?.shuffleModeEnabled=false;u.play(tracks,it)}},enabled=tracks.isNotEmpty()){Text("Play mix")}
+            TextButton({u.lib.playlist(if(mode=="Daily mix")"Daily mix · "+LocalDate.now() else mode,tracks.map{it.id});u.say("Saved to playlists")},enabled=tracks.isNotEmpty()){Text("Save playlist")}}
+        if(rows.isEmpty())Hint("No eligible tracks yet. Recent favorites appear in Rediscover after a week away.")}
+        items(rows,key={it.song.id}){pick->
+            SongRow(u,pick.song,tracks,pick.reason)
+            TextButton({u.menu("Tune this mix"){Hint(pick.reason)
+                for((label,value) in listOf("More like this" to 1,"Less like this" to -1))Action(label,{u.lib.mapSet("votes",pick.song.id,value);u.dialog=null;u.say("Preference saved")})
+                Action("Hide from this mix",{val a=u.c.obj("hiddenPicks").arr(key);a.put(pick.song.id);u.lib.mapSet("hiddenPicks",key,a);u.dialog=null})
+            }}){Text("Tune this mix")}
+        }
+    }
+}
+@Composable fun Recap(u:Ui){
+    val months=u.c.obj("months")
+    var month by remember{mutableStateOf(YearMonth.now().toString())}
+    val data=months.obj(month)
+    val songs=u.library.filter{data.has(it.id)}
+    val top=songs.sortedByDescending{data.obj(it.id).optInt("starts")}
+    val artists=songs.groupBy{it.artist}.entries.sortedByDescending{(_,ss)->ss.sumOf{data.obj(it.id).optLong("ms")}}
+    val rediscovered=songs.maxByOrNull{data.obj(it.id).optLong("gap")}?.takeIf{data.obj(it.id).optLong("gap")>=7*DAY}
+    fun listen(list:List<Song>){val available=list.filter{it.available};available.firstOrNull()?.let{u.play(available,it)}}
+    LazyColumn{item{Heading("Your listening recap");Pills((months.keys().asSequence().toList()+YearMonth.now().toString()).distinct().sortedDescending(),month){month=it}
+        if(top.isEmpty())Hint("Your recap starts with your next play.")
+        else{Action(stamp(songs.sumOf{data.obj(it.id).optLong("ms")})+" listened",{listen(top)},"Play this month's music")
+            rediscovered?.let{Action("Biggest rediscovery · "+it.title,{listen(listOf(it))})}
+            Heading("Top artists")}}
+        items(artists.take(5)){(artist,list)->Action(artist.ifBlank{"Unknown artist"},{listen(list)})}
+        item{if(top.isNotEmpty())Heading("Most played")}
+        items(top.take(15)){SongRow(u,it,top,"${data.obj(it.id).optInt("starts")} plays")}
+    }
+}

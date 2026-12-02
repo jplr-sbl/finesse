@@ -93,6 +93,7 @@ fun Home(u: Ui) {
                 }
             }
         }
+        item { Column { MixHome(u) } }
         if (progress.isNotBlank()) item { Hint(progress) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,6 +255,7 @@ fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", onTap: (()
 
 fun Ui.songMenu(s: Song) {
     menu(s.title) {
+        Action("Start radio", { mixPage("Song radio",s.id) })
         Action("Play next", { queue(listOf(s), true) })
         Action("Add to queue", { queue(listOf(s)) })
         Action(
@@ -520,8 +522,12 @@ fun LibraryScreen(u: Ui) {
                         Text("Play all")
                     }
                     TextButton({
-                        u.play(visible, visible.random())
-                        u.p?.shuffleModeEnabled = true
+                        if(u.c.optBoolean("smartShuffle",true)){
+                            val history=u.c.obj("history")
+                            val recent=visible.filter{System.currentTimeMillis()-history.obj(it.id).optLong("at")<86400000L}.map{it.id}.toSet()
+                            val order=smartOrder(visible,recent)
+                            order.firstOrNull()?.let{u.p?.shuffleModeEnabled=false;u.play(order,it)}
+                        }else{u.play(visible, visible.random());u.p?.shuffleModeEnabled=true}
                     }) {
                         Text("Shuffle")
                     }

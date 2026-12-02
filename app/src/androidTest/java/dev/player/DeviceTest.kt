@@ -29,6 +29,23 @@ class DeviceTest {
     }
 
     @Test
+    fun recommendationsRespectFeedbackAndSpaceArtists() {
+        val songs=(1..1200).map { i->Song("id$i","Track $i","Artist ${i%8}",genre="Rock",uri="file:///$i") }
+        val config=org.json.JSONObject()
+        val ranked=picks(songs,config,songs.first(),"radio",50,123)
+        Assert.assertEquals(35,ranked.size)
+        Assert.assertEquals(ranked,picks(songs,config,songs.first(),"radio",50,123))
+        Assert.assertFalse(ranked.any{it.song.id==songs.first().id})
+        val hide=ranked.first().song.id
+        config.put("hiddenPicks",org.json.JSONObject().put("radio",org.json.JSONArray().put(hide)))
+        Assert.assertFalse(picks(songs,config,songs.first(),"radio",50,123).any{it.song.id==hide})
+        val shuffled=smartOrder(songs,setOf(songs.first().id),kotlin.random.Random(12))
+        Assert.assertEquals(songs.size,shuffled.distinctBy{it.id}.size)
+        Assert.assertTrue(shuffled.take(100).zipWithNext().all{(a,b)->a.artist!=b.artist})
+        Assert.assertFalse(shuffled.take(100).contains(songs.first()))
+    }
+
+    @Test
     fun indexPlayBackUpAndRestore() {
         val folder = "Music/PlayerTest" + System.nanoTime()
         val cr = ctx.contentResolver

@@ -37,3 +37,9 @@ Use JDK 17 and an Android SDK with platform 35. Open the root project in Android
 The standalone variant shrinks code/resources and uses the local Android development signing key for sideloading. Debug APKs are under `app/build/outputs/apk/debug/`. Independent builds use the builder's signing identity; updates require the same signer. The repository download is the signed build produced for this project.
 
 The JVM suite exercises search and playlist matching with 1,200 synthetic entries, recording-version distinctions and synced-lyrics parsing. The device suite inserts an original generated MP3 into a temporary music folder and checks scanning, embedded cover extraction, tags, Media3 playback, playlist backup restoration and unavailable-file handling. The fixture is a synthesized tone with generated artwork. Workflow results are available under Actions.
+
+## Player 1.1 discovery
+
+Daily Mix, Song Radio, Rediscover, Never Played and monthly listening recaps work offline. Tap a song’s menu to start radio. Adjust Familiar / Surprise me, tune individual picks, or save a mix as a playlist. Smart shuffle and autoplay defaults are in Settings. Queue also has a session-only autoplay switch. Recap time and skip tracking start with this version.
+
+The 1.1 download installs alongside 1.0 because it uses a new signing identity. Export your backup from the old app, restore it in 1.1 and reselect your music folder to carry your library preferences over.

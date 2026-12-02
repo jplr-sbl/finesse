@@ -477,6 +477,8 @@ fun App(activity: MainActivity, lib: Library) {
                             "Playlists" -> Playlists(u)
                             "Now playing" -> NowPlaying(u)
                             "Queue" -> QueueScreen(u)
+                            "Mix" -> MixScreen(u)
+                            "Listening recap" -> Recap(u)
                             "Settings" -> Settings(u)
                             "Album online" -> OnlineAlbum(u)
                         }

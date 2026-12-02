@@ -45,6 +45,21 @@ class Playback : MediaSessionService() {
     var eq: Equalizer? = null
     private val failed = mutableSetOf<String>()
     private var playedId = ""
+    var sessionAutoplay=true
+    private var measuredAt=0L
+    private var measuredId=""
+    private var heard=0L
+    private var visit=0L
+    private var lastId=""
+    private fun account(){
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(measuredAt>0) { val elapsed=now-measuredAt; heard+=elapsed;visit+=elapsed }
+        measuredAt=if(player.isPlaying)now else 0L
+    }
+    private fun flush(){
+        if(heard>0 && measuredId.isNotEmpty())lib.recordListening(measuredId,heard)
+        heard=0L
+    }
     private var ticks = 0
     private var recovering = false
 
@@ -62,6 +77,8 @@ class Playback : MediaSessionService() {
                     player.pause()
                     sleepAt = 0
                 }
+                account()
+                if(heard>=30000)flush()
                 if (player.isPlaying && ++ticks % 20 == 0) savePosition()
                 handler.postDelayed(this, 250)
             }
@@ -142,6 +159,9 @@ class Playback : MediaSessionService() {
                 }
 
                 override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                    account();flush()
+                    if(reason==Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && visit in 1L..9999L && !recovering)lib.recordListening(measuredId,0,skip=true)
+                    lastId=measuredId;measuredId=item?.mediaId.orEmpty();visit=0L
                     a = -1
                     b = -1
                     playedId = ""
@@ -167,11 +187,14 @@ class Playback : MediaSessionService() {
                     val id = player.currentMediaItem?.mediaId.orEmpty()
                     if (player.isPlaying && id.isNotBlank() && id != playedId) {
                         playedId = id
+                        measuredId=id
+                        lib.recordListening(id,0,start=true,previous=lastId)
                         lib.played(id)
                     }
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    account();if(!isPlaying)flush()
                     if (isPlaying) {
                         failed.clear()
                         count()
@@ -195,6 +218,15 @@ class Playback : MediaSessionService() {
 
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_ENDED) {
+                        if(!finishTrack && sessionAutoplay && lib.config.value.optBoolean("autoplay",true) && player.playWhenReady){
+                            val seed=lib.songs.value[player.currentMediaItem?.mediaId]
+                            val used=(0 until player.mediaItemCount).map{player.getMediaItemAt(it).mediaId}.toSet()
+                            val extra=picks(lib.songs.value.values.filter{it.id !in used},lib.config.value,seed,"autoplay",45,System.currentTimeMillis(),12)
+                            if(extra.isNotEmpty()){
+                                val at=player.mediaItemCount
+                                player.addMediaItems(extra.map{it.song.item()});player.seekTo(at,0);player.prepare();player.play()
+                            }
+                        }
                         finishTrack = false
                         save()
                     }
@@ -300,6 +332,7 @@ class Playback : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onDestroy() {
+        account();flush()
         save()
         handler.removeCallbacksAndMessages(null)
         eq?.release()
