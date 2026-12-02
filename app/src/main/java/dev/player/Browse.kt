@@ -33,84 +33,45 @@ fun Home(u: Ui) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 18.dp),
     ) {
-        item { Heading("Listening room") }
+        item { Heading("Home") }
         item {
-            Row(Modifier.fillMaxWidth().height(186.dp).clip(Round).background(Color(0xffefb58c))) {
-                Column(
-                    Modifier.weight(1.15f)
-                        .fillMaxHeight()
-                        .padding(start = 18.dp, top = 17.dp, bottom = 13.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Caps(
-                        if (hero == null) "Your music"
-                        else if (u.current != null) "Continue listening" else "From your library",
-                        color = Ink,
-                    )
-                    Text(
-                        hero?.title ?: "Bring your\nmusic in.",
-                        color = Ink,
-                        fontSize = 29.sp,
-                        lineHeight = 30.sp,
-                        letterSpacing = (-1.4).sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Surface(
-                        onClick = {
-                            if (hero == null) u.pickFolder()
-                            else {
-                                if (u.current == null) u.play(local, hero)
-                                else if (u.p?.isPlaying != true) u.pause()
-                                u.nav(Page("Now playing"))
-                            }
-                        },
-                        shape = CircleShape,
-                        color = Ink,
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Glyph(
-                                if (hero == null) "plus" else "play",
-                                null,
-                                Modifier.size(13.dp),
-                                Paper,
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                if (hero == null) "Add folder" else "Listen",
-                                color = Paper,
-                                fontSize = 13.sp,
-                            )
-                        }
+            val playlists = u.c.obj("lists")
+            val pinned = playlists.keys().asSequence().take(2).map { id ->
+                val list = playlists.obj(id)
+                HomeShortcut(list.str("name"),list.arr("ids").strings().firstNotNullOfOrNull(u::find),"lists") {
+                    u.openGroup("Playlist",id,list.str("name"))
+                }
+            }.toList()
+            val shortcuts = listOf(
+                HomeShortcut("Liked songs",u.c.arr("favorites").strings().firstNotNullOfOrNull(u::find),"heart") {
+                    u.openGroup("Favorites","","Favorites")
+                },
+                HomeShortcut("Music folders",null,"folder") { u.group="Folders";u.tab("Library") },
+            ) + pinned + recent.take(4-pinned.size).map { album ->
+                HomeShortcut(album.album.ifBlank { album.title },album,"disk") {
+                    u.openGroup("Albums",album.albumKey,album.album.ifBlank { album.title })
+                }
+            }
+            Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+                shortcuts.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                        pair.forEach { tile -> CompactShortcut(tile, Modifier.weight(1f)) }
+                        if(pair.size==1) Spacer(Modifier.weight(1f))
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight().padding(start = 5.dp)) {
-                    Cover(hero, Modifier.fillMaxSize(), 420, 0)
-                }
             }
+        }
+        if(hero==null) item {
+            Button({u.pickFolder()}) { Text("Add folder") }
+        }
+        if (progress.isNotBlank()) item { Hint(progress) }
+        if(u.current!=null) item {
+            CompactShortcut(HomeShortcut("Continue listening",u.current,"play"){
+                if(u.p?.isPlaying!=true)u.pause()
+                u.nav(Page("Now playing"))
+            },Modifier.fillMaxWidth())
         }
         item { Column { MixHome(u) } }
-        if (progress.isNotBlank()) item { Hint(progress) }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Shortcut("heart", "Favorites", u.c.arr("favorites").length(), Modifier.weight(1f)) {
-                    u.openGroup("Favorites", "", "Favorites")
-                }
-                Shortcut(
-                    "folder",
-                    "Folders",
-                    local.distinctBy { it.root + it.folder }.size,
-                    Modifier.weight(1f),
-                ) {
-                    u.group = "Folders"
-                    u.tab("Library")
-                }
-            }
-        }
         if (local.isEmpty())
             item {
                 Hint(
@@ -429,7 +390,7 @@ fun LibraryScreen(u: Ui) {
                 u.ordered(local.filter { groupKey(it, kind) == page.key }, kind)
             else -> u.ordered(local, kind)
         }
-    val label = if (sub) page.label else "Library"
+    val label = if (sub) page.label else "Your library"
     LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {

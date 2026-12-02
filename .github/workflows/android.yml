@@ -35,12 +35,12 @@ jobs:
           arch: x86_64
           script: ./gradlew connectedDebugAndroidTest
 
-      - name: Publish tested Player 1.2 APK
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player visual customization'
+      - name: Publish tested Player 1.3 APK
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player mobile redesign'
         run: |
           cp app/build/outputs/apk/standalone/app-standalone.apk downloads/Player.apk
           git config user.name 'Player build'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add downloads/Player.apk
-          git commit -m 'Publish verified Player 1.2 APK'
+          git commit -m 'Publish verified Player 1.3 APK'
           git push origin HEAD:main

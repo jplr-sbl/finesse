@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
@@ -37,7 +38,9 @@ fun NowPlaying(u: Ui) {
     val position = player.currentPosition.coerceAtLeast(0)
     val maxArt = u.c.optInt("artSize", 340)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(hue,Color.Transparent)),RoundedCornerShape(18.dp))
+            .verticalScroll(rememberScrollState()).padding(horizontal=10.dp),
         verticalArrangement = Arrangement.spacedBy(if (studio) 6.dp else 12.dp),
     ) {
         Box(
@@ -62,9 +65,9 @@ fun NowPlaying(u: Ui) {
             if (s.online) "Streaming · Jamendo"
             else "On device" + if (studio && s.mime.isNotBlank()) " · " + s.mime else ""
         )
-        Heading(s.title)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
+                Heading(s.title)
                 Text(
                     s.artist.ifBlank { "Unknown artist" },
                     Modifier.clickable {

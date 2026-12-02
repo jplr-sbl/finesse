@@ -15,7 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
@@ -393,7 +397,7 @@ fun App(activity: MainActivity, lib: Library) {
                 contentWindowInsets = WindowInsets(0),
                 snackbarHost = { SnackbarHost(u.snack) },
                 bottomBar = {
-                    Column(Modifier.background(bg)) {
+                    Column(Modifier.background(Brush.verticalGradient(listOf(bg.copy(alpha=.80f),bg)))) {
                         if (u.current != null && u.page.name != "Now playing") Mini(u)
                         if (u.page.name in mainTabs) {
                             HorizontalDivider(color = Paper.copy(alpha = .1f))
@@ -408,7 +412,8 @@ fun App(activity: MainActivity, lib: Library) {
                                         val tint = if (active) accent else Muted
                                         Column(
                                             Modifier.weight(1f)
-                                                .clickable { u.tab(tab) }
+                                                .semantics { selected = active }
+                                                .clickable(role = Role.Tab) { u.tab(tab) }
                                                 .padding(vertical = 9.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
@@ -434,10 +439,10 @@ fun App(activity: MainActivity, lib: Library) {
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                     Row(
-                        Modifier.fillMaxWidth().height(53.dp),
+                        Modifier.fillMaxWidth().height(48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (u.stack.size > 1) Tool("back", "Go back", { u.back() })
+                        if (u.stack.size > 1) Tool("back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
                         else {
                             Glyph("disk", null, Modifier.size(22.dp), accent)
                             Spacer(Modifier.width(8.dp))
@@ -514,11 +519,13 @@ fun App(activity: MainActivity, lib: Library) {
 fun Mini(u: Ui) {
     val s = u.current ?: return
     val tick = u.ticker
+    val bitmap = coverBitmap(s.art, 48)
+    val tint = remember(bitmap) { bitmap?.let { Color(it.getPixel(it.width/2,it.height/2)).copy(alpha=.27f) } ?: Color.Transparent }
+    val player = u.p
+    val fraction = ((player?.currentPosition ?: 0L).toFloat() / (player?.duration ?: 1L).coerceAtLeast(1L)).coerceIn(0f,1f)
+    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).clip(RoundedCornerShape(10.dp)).background(Panel).background(tint)){
     Row(
         Modifier.fillMaxWidth()
-            .padding(horizontal = 9.dp, vertical = 4.dp)
-            .clip(Round)
-            .background(Panel)
             .clickable { u.nav(Page("Now playing")) }
             .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -530,5 +537,9 @@ fun Mini(u: Ui) {
         }
         Tool(if (u.p?.isPlaying == true) "pause" else "play", "Play or pause", { u.pause() })
         Tool("next", "Next track", { u.p?.seekToNextMediaItem() })
+    }
+    Box(Modifier.fillMaxWidth().height(2.dp).background(Paper.copy(alpha=.16f))){
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(LocalAccent.current))
+    }
     }
 }

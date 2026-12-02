@@ -47,3 +47,9 @@ The 1.1 download installs alongside 1.0 because it uses a new signing identity. 
 ## Player 1.2 appearance
 
 Home has swipeable cover cards for Daily Mix, Song Radio, artist mixes ranked using listening history and collection size, Rediscover and Never Played. In Settings → Appearance, choose Aurora, Midnight, Ember, Album glow, Photo or Solid. Use the intensity slider to preview your choice. Background choices and custom photos are included in presets and backups. This build installs alongside 1.1. Export your old backup and import it into the new app, then reselect your music folder.
+
+## Player 1.3 mobile layout
+
+Home starts with two-column shortcuts, followed by mixes and listening history. Search includes shortcuts into albums, artists, genres and folders. The mini-player shows track progress and uses a color sampled from its cover. The Now Playing screen uses a cover-tinted backdrop with track information and playback controls below the artwork. The appearance presets and photo backgrounds are still in Settings.
+
+The published APK installs alongside 1.2. Export a backup from your installed version before importing it into 1.3 and reselecting the music folder.

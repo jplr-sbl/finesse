@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.*
 
 fun Ui.match(r: ResultTrack): Song? {
@@ -81,13 +82,34 @@ fun SearchScreen(u: Ui) {
                 Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = Round,
-                leadingIcon = { Glyph("search", null, Modifier.size(20.dp)) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Paper, unfocusedContainerColor = Paper,
+                    focusedTextColor = Ink, unfocusedTextColor = Ink,
+                    focusedPlaceholderColor = Ink.copy(alpha=.70f), unfocusedPlaceholderColor = Ink.copy(alpha=.70f),
+                    focusedBorderColor = LocalAccent.current, unfocusedBorderColor = Color.Transparent,
+                    cursorColor = Ink,
+                ),
+                leadingIcon = { Glyph("search", null, Modifier.size(20.dp),Ink) },
                 placeholder = { Text("Song, artist, album or filename") },
             )
             Toggle("Include online catalog", online) { u.lib.set("online", it) }
         }
         if (q.isEmpty())
-            item { Hint("Find music on your device, or include online recordings and albums.") }
+            item {
+                Heading("Browse your music")
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    listOf("Albums","Artists","Genres","Folders").chunked(2).forEach { pair ->
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            pair.forEachIndexed { index, name ->
+                                val sample=u.library.firstOrNull{it.art.isNotBlank() && !it.online && if(index==0)it.album.isNotBlank() else it.artist.isNotBlank()}
+                                CompactShortcut(HomeShortcut(name,sample,if(name=="Folders")"folder" else "disk"){
+                                    u.group=name;u.tab("Library")
+                                },Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
         if (q.isNotEmpty()) item { Caps("On device · ${merged.size}") }
         items(merged, key = { it.id }) { s -> SongRow(u, s, merged) }
         if (busy)

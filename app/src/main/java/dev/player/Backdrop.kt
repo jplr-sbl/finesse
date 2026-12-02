@@ -15,7 +15,7 @@ private val backgrounds = listOf("Aurora", "Midnight", "Ember", "Album glow", "P
 @Composable
 fun Backdrop(u: Ui, modifier: Modifier) {
     val c = u.c
-    val mode = c.optString("backdrop", if(c.str("theme")=="OLED") "Solid" else "Aurora")
+    val mode = c.optString("backdrop", if(c.str("theme")=="OLED") "Solid" else "Album glow")
     val art = when(mode) {
         "Album glow" -> u.current?.art?.ifBlank { null } ?: u.library.firstOrNull { it.art.isNotBlank() }?.art.orEmpty()
         "Photo" -> c.str("wallpaper")
