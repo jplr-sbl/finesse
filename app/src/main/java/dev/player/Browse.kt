@@ -33,7 +33,12 @@ fun Home(u: Ui) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 18.dp),
     ) {
-        item { Heading("Home") }
+        item {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Heading("Home",Modifier.weight(1f))
+                TextButton({u.listeningModes()}){Text(u.c.str("activeMode").ifBlank{"Modes"})}
+            }
+        }
         item {
             val playlists = u.c.obj("lists")
             val pinned = playlists.keys().asSequence().take(2).map { id ->
@@ -383,7 +388,7 @@ fun LibraryScreen(u: Ui) {
         }
     val visible =
         when {
-            kind == "Playlist" -> pl.arr("ids").strings().mapNotNull(u::find)
+            kind == "Playlist" -> u.playlistTracks(pl)
             groupMode || (folder && !sub) -> emptyList()
             folder -> u.ordered(folderSongs.filter { it.folder == prefix }, "Songs")
             sub && kind in listOf("Albums", "Artists", "Album artists", "Genres") ->
@@ -428,7 +433,12 @@ fun LibraryScreen(u: Ui) {
         }
         if (!sub) item { Pills(categories, u.group) { u.group = it } }
         if (kind == "Playlist")
-            item { TextButton({ u.playlistMenu(page.key) }) { Text("Manage playlist") } }
+            item {
+                PlaylistCover(u,pl,Modifier.size(140.dp))
+                if(pl.has("rule"))Hint("Smart playlist · refreshes daily")
+                TextButton({ u.playlistMenu(page.key) }) { Text("Manage playlist") }
+            }
+        if(sub && kind in listOf("Artists","Album artists"))item { ArtistReleases(u,visible) }
         if (groups.isEmpty() && visible.isEmpty())
             item {
                 Hint(
@@ -496,7 +506,7 @@ fun LibraryScreen(u: Ui) {
             }
         itemsIndexed(visible) { i, s ->
             SongRow(u, s, visible)
-            if (kind == "Playlist")
+            if (kind == "Playlist" && !pl.has("rule"))
                 Row {
                     TextButton({ if (i > 0) u.moveList(page.key, i, i - 1) }, enabled = i > 0) {
                         Text("Move up")
@@ -523,6 +533,8 @@ fun Ui.removeFromList(id: String, index: Int) =
 fun Ui.playlistMenu(id: String) {
     val list = c.obj("lists").obj(id)
     menu(list.str("name")) {
+        if(list.has("rule"))Action("Edit smart rules",{smartPlaylist(id)})
+        Action("Design playlist cover",{coverDesigner(id)})
         Action(
             "Rename",
             {
@@ -538,11 +550,12 @@ fun Ui.playlistMenu(id: String) {
         Action(
             "Duplicate",
             {
-                lib.playlist(
-                    list.str("name") + " copy",
-                    list.arr("ids").strings(),
-                    list.str("cover"),
-                )
+                val copy = lib.playlist(list.str("name") + " copy",list.arr("ids").strings(),list.str("cover"))
+                lib.updateList(copy) { target ->
+                    listOf("rule","coverLayout","coverColor").forEach { key ->
+                        if(list.has(key))target.put(key,list.get(key))
+                    }
+                }
                 dialog = null
             },
         )
@@ -558,7 +571,7 @@ fun Ui.playlistMenu(id: String) {
         Action(
             "Export M3U",
             {
-                val songs = list.arr("ids").strings().mapNotNull(::find)
+                val songs = playlistTracks(list)
                 export(list.str("name") + ".m3u") { out ->
                     out.bufferedWriter().use { w ->
                         w.appendLine("#EXTM3U")
@@ -594,6 +607,7 @@ fun Playlists(u: Ui) {
     LazyColumn {
         item {
             Heading("Playlists")
+            TextButton({u.smartPlaylist()}) { Text("New smart playlist") }
             Row {
                 TextButton({ u.ask("Playlist name") { u.lib.playlist(it, emptyList()) } }) {
                     Text("Create playlist")
@@ -631,23 +645,17 @@ fun Playlists(u: Ui) {
             item { Hint("Create a playlist or import an M3U from your music folder.") }
         items(lists.keys().asSequence().toList()) { id ->
             val pl = lists.obj(id)
-            val ids = pl.arr("ids").strings()
-            val sample = ids.firstNotNullOfOrNull(u::find)
+            val count = u.playlistTracks(pl).size
             Row(
                 Modifier.fillMaxWidth()
                     .clickable { u.openGroup("Playlist", id, pl.str("name")) }
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(
-                    if (pl.str("cover").isNotBlank())
-                        Song(id, pl.str("name"), art = pl.str("cover"))
-                    else sample,
-                    Modifier.size(58.dp),
-                )
+                PlaylistCover(u,pl,Modifier.size(58.dp).clip(Round))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Line(pl.str("name"), bold = true)
-                    Line("${ids.size} tracks", color = Muted)
+                    Line("$count tracks" + if(pl.has("rule")) " · Smart" else "", color = Muted)
                 }
                 Tool("more", "Playlist options", { u.playlistMenu(id) })
             }

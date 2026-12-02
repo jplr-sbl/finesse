@@ -53,3 +53,13 @@ Home has swipeable cover cards for Daily Mix, Song Radio, artist mixes ranked us
 Home starts with two-column shortcuts, followed by mixes and listening history. Search includes shortcuts into albums, artists, genres and folders. The mini-player shows track progress and uses a color sampled from its cover. The Now Playing screen uses a cover-tinted backdrop with track information and playback controls below the artwork. The appearance presets and photo backgrounds are still in Settings.
 
 The published APK installs alongside 1.2. Export a backup from your installed version before importing it into 1.3 and reselecting the music folder.
+
+## Player 1.4 listening tools
+
+- Create a smart playlist from Playlists, then set a search filter, a recent-play exclusion and a track limit. The selection refreshes daily.
+- Use Home → Modes to save and recall your current background and EQ with a playlist or library filter.
+- Open an artist to browse their albums and editions. Open a playlist’s menu for the cover designer.
+- Settings → Listening contains library cleanup, local crossfade, adaptive PCM volume leveling and Now Playing options. The optional waveform uses decoded audio without microphone access.
+- Swipe Now Playing between Artwork, Lyrics and Queue. Change the placement of the playback controls in Settings.
+
+The 1.4 APK installs alongside earlier builds. Export and restore a Player backup to move settings and playlists, then reselect your music folder.

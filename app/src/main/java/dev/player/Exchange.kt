@@ -41,6 +41,7 @@ fun Library.exportBackup(out: OutputStream) {
         }
     }
     portable(c,"wallpaper")
+    c.obj("modes").let { m -> m.keys().forEach { portable(m.obj(it),"wallpaper") } }
     c.obj("presets").let { m -> m.keys().forEach { portable(m.obj(it),"wallpaper") } }
     c.obj("edits").let { m -> m.keys().forEach { portable(m.obj(it), "art") } }
     c.obj("lists").let { m -> m.keys().forEach { portable(m.obj(it), "cover") } }
@@ -98,6 +99,7 @@ fun Library.importBackup(input: InputStream) {
         }
     }
     restore(c,"wallpaper")
+    c.obj("modes").let { m -> m.keys().forEach { restore(m.obj(it),"wallpaper") } }
     c.obj("presets").let { m -> m.keys().forEach { restore(m.obj(it),"wallpaper") } }
     c.obj("edits").let { m -> m.keys().forEach { restore(m.obj(it), "art") } }
     c.obj("lists").let { m -> m.keys().forEach { restore(m.obj(it), "cover") } }

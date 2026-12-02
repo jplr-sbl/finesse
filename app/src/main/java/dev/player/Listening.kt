@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
 @Composable
-fun NowPlaying(u: Ui) {
+fun NowPlayingArtwork(u: Ui) {
     val s = u.current
     val player = u.p
     if (s == null || player == null) {
@@ -43,6 +43,8 @@ fun NowPlaying(u: Ui) {
             .verticalScroll(rememberScrollState()).padding(horizontal=10.dp),
         verticalArrangement = Arrangement.spacedBy(if (studio) 6.dp else 12.dp),
     ) {
+        val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
+        val artwork:@Composable ()->Unit = {
         Box(
             Modifier.fillMaxWidth()
                 .background(
@@ -61,6 +63,9 @@ fun NowPlaying(u: Ui) {
                 720,
             )
         }
+        }
+        if(!controlsFirst) artwork()
+        if(u.c.optBoolean("visualizer")) Waveform(u)
         Caps(
             if (s.online) "Streaming · Jamendo"
             else "On device" + if (studio && s.mime.isNotBlank()) " · " + s.mime else ""
@@ -158,41 +163,45 @@ fun NowPlaying(u: Ui) {
             }
             Tool("more", "Track options", { u.songMenu(s) })
         }
+        if(controlsFirst) artwork()
         Spacer(Modifier.height(10.dp))
     }
 }
 
 fun Ui.lyrics(s: Song) {
-    menu("Lyrics") {
-        var words by remember(s.id) { mutableStateOf(s.lyrics) }
-        LaunchedEffect(s.id, s.lrc) {
-            if (s.lrc.isNotEmpty())
-                words =
-                    withContext(Dispatchers.IO) {
-                        runCatching { lib.text(s.lrc) }.getOrDefault("").ifBlank { s.lyrics }
-                    }
-        }
-        val lines = remember(words) { timedLyrics(words) }
-        val tick = ticker
-        if (lines.isEmpty())
-            Hint(
-                words.ifBlank {
-                    "No lyrics found. Place a .lrc file beside the song with the same filename, then rescan."
+    menu("Lyrics") { LyricsContent(this,s) }
+}
+
+@Composable
+fun LyricsContent(u: Ui,s: Song) {
+    var words by remember(s.id) { mutableStateOf(s.lyrics) }
+    LaunchedEffect(s.id, s.lrc) {
+        if (s.lrc.isNotEmpty())
+            words =
+                withContext(Dispatchers.IO) {
+                    runCatching { u.lib.text(s.lrc) }.getOrDefault("").ifBlank { s.lyrics }
                 }
-            )
-        else {
-            val at = p?.currentPosition ?: 0
-            val active = lines.indexOfLast { it.at <= at }
-            lines.forEachIndexed { i, line ->
-                Text(
-                    line.words.ifBlank { "♪" },
-                    Modifier.fillMaxWidth()
-                        .clickable { p?.seekTo(line.at) }
-                        .padding(vertical = 6.dp),
-                    color = if (i == active) LocalAccent.current else Muted,
-                    fontSize = if (i == active) 19.sp else 16.sp,
-                )
+    }
+    val lines = remember(words) { timedLyrics(words) }
+    val tick = u.ticker
+    if (lines.isEmpty())
+        Hint(
+            words.ifBlank {
+                "No lyrics found. Place a .lrc file beside the song with the same filename, then rescan."
             }
+        )
+    else {
+        val at = u.p?.currentPosition ?: 0
+        val active = lines.indexOfLast { it.at <= at }
+        lines.forEachIndexed { i, line ->
+            Text(
+                line.words.ifBlank { "♪" },
+                Modifier.fillMaxWidth()
+                    .clickable { u.p?.seekTo(line.at) }
+                    .padding(vertical = 6.dp),
+                color = if (i == active) LocalAccent.current else Muted,
+                fontSize = if (i == active) 19.sp else 16.sp,
+            )
         }
     }
 }

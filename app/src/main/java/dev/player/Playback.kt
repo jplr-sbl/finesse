@@ -32,6 +32,8 @@ fun Song.item() =
         .build()
 
 class Playback : MediaSessionService() {
+    val audio = PlayerAudio()
+    private lateinit var crossfade: TrackCrossfade
     lateinit var player: ExoPlayer
     lateinit var session: MediaSession
     private val lib
@@ -77,6 +79,10 @@ class Playback : MediaSessionService() {
                     player.pause()
                     sleepAt = 0
                 }
+                val config=lib.config.value
+                audio.leveling=config.optBoolean("leveling")
+                audio.visualize=config.optBoolean("visualizer")
+                crossfade.update(config.optInt("crossfade",0)*1000L,!finishTrack && b<0L,audio.leveling)
                 account()
                 if(heard>=30000)flush()
                 if (player.isPlaying && ++ticks % 20 == 0) savePosition()
@@ -126,7 +132,7 @@ class Playback : MediaSessionService() {
                 spec
             }
         player =
-            ExoPlayer.Builder(this)
+            ExoPlayer.Builder(this,PlayerRenderers(this,audio))
                 .setMediaSourceFactory(DefaultMediaSourceFactory(data))
                 .build()
                 .apply {
@@ -151,6 +157,7 @@ class Playback : MediaSessionService() {
                     )
                 )
                 .build()
+        crossfade=TrackCrossfade(this,player)
         restore()
         player.addListener(
             object : Player.Listener {
@@ -159,6 +166,7 @@ class Playback : MediaSessionService() {
                 }
 
                 override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                    crossfade.transition(item,reason)
                     account();flush()
                     if(reason==Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && visit in 1L..9999L && !recovering)lib.recordListening(measuredId,0,skip=true)
                     lastId=measuredId;measuredId=item?.mediaId.orEmpty();visit=0L
@@ -194,6 +202,7 @@ class Playback : MediaSessionService() {
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if(!isPlaying && player.playbackState!=Player.STATE_ENDED)crossfade.reset()
                     account();if(!isPlaying)flush()
                     if (isPlaying) {
                         failed.clear()
@@ -337,6 +346,7 @@ class Playback : MediaSessionService() {
         handler.removeCallbacksAndMessages(null)
         eq?.release()
         session.release()
+        crossfade.reset()
         player.release()
         active.value = null
         super.onDestroy()

@@ -191,6 +191,8 @@ class Library(val ctx: Context) {
             title = o.optString("title", s.title),
             artist = o.optString("artist", s.artist),
             album = o.optString("album", s.album),
+            genre = o.optString("genre", s.genre),
+            albumArtist = o.optString("albumArtist", s.albumArtist),
             year = o.optString("year", s.year),
             disc = o.optInt("disc", s.disc),
             track = o.optInt("track", s.track),

@@ -486,6 +486,7 @@ fun App(activity: MainActivity, lib: Library) {
                             "Queue" -> QueueScreen(u)
                             "Mix" -> MixScreen(u)
                             "Listening recap" -> Recap(u)
+                            "Library cleanup" -> Cleanup(u)
                             "Settings" -> Settings(u)
                             "Album online" -> OnlineAlbum(u)
                         }

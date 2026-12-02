@@ -145,6 +145,21 @@ class DeviceTest {
             }
             ins.runOnMainSync { p.pause() }
             Assert.assertTrue(lib.config.value.obj("months").length()>0)
+            lib.set("crossfade",2)
+            lib.set("leveling",true)
+            lib.set("visualizer",true)
+            ins.runOnMainSync {
+                p.setMediaItems(listOf(s.item(),next.item()),0,s.duration-3400)
+                p.prepare()
+                p.play()
+            }
+            var adoptedPosition = 0L
+            until("Crossfade did not carry the overlapping track position"){
+                ins.runOnMainSync { if(p.currentMediaItem?.mediaId==next.id && p.isPlaying) adoptedPosition=p.currentPosition }
+                adoptedPosition > 0L
+            }
+            Assert.assertTrue("Next track started at $adoptedPosition ms",adoptedPosition>=650L)
+            ins.runOnMainSync { p.pause() }
             val list = lib.playlist("fixture", listOf(s.id))
             lib.toggle("favorites", s.id)
             val backup = ByteArrayOutputStream().also(lib::exportBackup).toByteArray()

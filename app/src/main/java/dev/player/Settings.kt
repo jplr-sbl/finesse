@@ -55,6 +55,9 @@ fun Settings(u: Ui) {
     ) {
         item {
             Heading("Listening")
+            Action("Listening modes",{u.listeningModes()},c.str("activeMode"))
+            Action("Library cleanup",{u.nav(Page("Library cleanup"))})
+            AudioPreferences(u)
             Toggle("Smart shuffle · space artists and recent tracks",c.optBoolean("smartShuffle",true)){u.lib.set("smartShuffle",it)}
             Toggle("Smart autoplay after the queue",c.optBoolean("autoplay",true)){u.lib.set("autoplay",it)}
             Heading("Appearance")

@@ -10,14 +10,14 @@ android {
         applicationId = "dev.player.music"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         create("standalone") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".mobile"
+            applicationIdSuffix = ".sessions"
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("debug")
