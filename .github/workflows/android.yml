@@ -36,7 +36,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: ./gradlew connectedDebugAndroidTest
+          script: ./gradlew connectedDebugAndroidTest || (adb logcat -d -s AndroidRuntime:E ExoPlayerImplInternal:E AudioTrack:E; exit 1)
 
       - name: Publish tested Player 1.4 APK
         if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player listening studio'

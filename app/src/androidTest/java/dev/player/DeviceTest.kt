@@ -123,7 +123,10 @@ class DeviceTest {
             }
             until("Media3 failed to play local MP3") {
                 var ok = false
-                ins.runOnMainSync { ok = p.isPlaying && p.currentPosition > 100 }
+                ins.runOnMainSync {
+                    p.playerError?.let { throw AssertionError("Android playback error",it) }
+                    ok = p.isPlaying && p.currentPosition > 100
+                }
                 ok
             }
             ins.runOnMainSync {

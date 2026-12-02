@@ -33,6 +33,7 @@ class PlayerAudio : BaseAudioProcessor() {
     }
 
     override fun queueInput(input: ByteBuffer) {
+        if (!input.hasRemaining()) return
         val output = replaceOutputBuffer(input.remaining())
         val count = input.remaining()/2
         if(!leveling && !visualize) {
