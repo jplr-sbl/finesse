@@ -12,10 +12,13 @@ import androidx.compose.ui.unit.*
 
 private val backgrounds = listOf("Aurora", "Midnight", "Ember", "Album glow", "Photo", "Solid")
 
+private fun backgroundMode(config: org.json.JSONObject): String =
+    config.optString("backdrop", if (config.str("theme") == "OLED") "Solid" else "Album glow")
+
 @Composable
 fun Backdrop(u: Ui, modifier: Modifier) {
     val c = u.c
-    val mode = c.optString("backdrop", if(c.str("theme")=="OLED") "Solid" else "Album glow")
+    val mode = backgroundMode(c)
     val art = when(mode) {
         "Album glow" -> u.current?.art?.ifBlank { null } ?: u.library.firstOrNull { it.art.isNotBlank() }?.art.orEmpty()
         "Photo" -> c.str("wallpaper")
@@ -44,7 +47,7 @@ fun Backdrop(u: Ui, modifier: Modifier) {
 @Composable
 fun BackgroundSettings(u:Ui){
     val c=u.c
-    val mode=c.optString("backdrop",if(c.str("theme")=="OLED")"Solid" else "Aurora")
+    val mode = backgroundMode(c)
     Caps("App background")
     Box(Modifier.fillMaxWidth().height(100.dp).clip(Round)){
         Backdrop(u,Modifier.fillMaxSize())
