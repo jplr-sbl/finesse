@@ -1,0 +1,389 @@
+package dev.player
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+
+fun Ui.match(r: ResultTrack): Song? {
+    val reject = c.obj("reject").arr(r.song.id).strings().toSet()
+    val saved = c.obj("links").str(r.song.id)
+    find(saved)?.let {
+        return it
+    }
+    if (r.song.id in ambiguous) return null
+    return library
+        .filter { !it.online && it.id !in reject && sameRecording(it, r.song) }
+        .singleOrNull()
+}
+
+@Composable
+fun SearchScreen(u: Ui) {
+    val q = u.query.trim()
+    val online = u.c.optBoolean("online")
+    var page by remember { mutableStateOf(CatalogPage(emptyList())) }
+    var busy by remember { mutableStateOf(false) }
+    val aliases = u.c.obj("aliasTags")
+    val local =
+        remember(u.library, q, aliases.toString()) {
+            if (q.isEmpty()) emptyList()
+            else
+                u.library.filter {
+                    !it.online &&
+                        (it.matches(q) || aliases.optJSONObject(it.id)?.song()?.matches(q) == true)
+                }
+        }
+    LaunchedEffect(q, online, u.c.str("jamendo")) {
+        page = CatalogPage(emptyList())
+        busy = false
+        if (q.length >= 2 && online) {
+            busy = true
+            delay(650)
+            try {
+                page = searchCatalog(u.lib, q)
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val blocked =
+        remember(page, u.library) {
+            page.rows
+                .filter { it.song.recording.isNotEmpty() }
+                .groupBy { fold(it.song.artist) + "|" + fold(it.song.title) }
+                .values
+                .flatMap { group ->
+                    group.filter { a ->
+                        group.any { b ->
+                            a.song.recording != b.song.recording &&
+                                kotlin.math.abs(a.song.duration - b.song.duration) <= 1800
+                        }
+                    }
+                }
+                .filter { r -> u.library.none { it.recording == r.song.recording } }
+                .map { it.song.id }
+                .toSet()
+        }
+    SideEffect { u.ambiguous = blocked }
+    val pairs = remember(page, u.library, u.c, u.ambiguous) { page.rows.map { it to u.match(it) } }
+    val merged = (local + pairs.mapNotNull { it.second }).distinctBy { it.id }
+    LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
+        item {
+            Heading("Search")
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                u.query,
+                { u.query = it },
+                Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = Round,
+                leadingIcon = { Glyph("search", null, Modifier.size(20.dp)) },
+                placeholder = { Text("Song, artist, album or filename") },
+            )
+            Toggle("Include online catalog", online) { u.lib.set("online", it) }
+        }
+        if (q.isEmpty())
+            item { Hint("Find music on your device, or include online recordings and albums.") }
+        if (q.isNotEmpty()) item { Caps("On device · ${merged.size}") }
+        items(merged, key = { it.id }) { s -> SongRow(u, s, merged) }
+        if (busy)
+            item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp)) }
+        if (page.message.isNotBlank()) item { Hint(page.message) }
+        if (pairs.isNotEmpty())
+            item { Caps("Online catalog", Modifier.padding(top = 16.dp, bottom = 6.dp)) }
+        items(pairs.filter { it.second == null }) { (r, _) -> CatalogRow(u, r) }
+        if (pairs.any { it.second != null })
+            item {
+                TextButton({
+                    u.menu("Matched recordings") {
+                        pairs
+                            .filter { it.second != null }
+                            .forEach { (r, s) ->
+                                Action(
+                                    r.song.title,
+                                    { u.resultDetails(r) },
+                                    "On device · " + s!!.path,
+                                )
+                            }
+                    }
+                }) {
+                    Text("Review matched recordings")
+                }
+            }
+        if (q.isNotEmpty() && !busy && merged.isEmpty() && pairs.isEmpty())
+            item { Hint("No matches. Try a shorter title or search by artist.") }
+    }
+}
+
+@Composable
+fun CatalogRow(u: Ui, r: ResultTrack) {
+    val local = u.match(r)
+    val canStream = r.song.online && r.song.uri.isNotBlank()
+    val action =
+        when {
+            local != null -> "On device"
+            canStream -> "Stream · " + r.provider
+            r.link.startsWith("https://") -> "Open in provider"
+            else -> "View details"
+        }
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable {
+                when {
+                    local != null -> u.play(listOf(local), local)
+                    canStream ->
+                        u.task {
+                            withContext(Dispatchers.IO) { u.lib.save(listOf(r.song)) }
+                            u.play(listOf(r.song), r.song)
+                        }
+                    r.link.isNotEmpty() -> u.handleLink(r.link)
+                    else -> u.resultDetails(r)
+                }
+            }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(local ?: r.song, Modifier.size(42.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
+            Line(r.song.title, bold = true)
+            Line(r.song.artist + " · " + action, color = Muted)
+        }
+        Tool("more", "Recording details", { u.resultDetails(r) })
+    }
+}
+
+fun Ui.resultDetails(r: ResultTrack) {
+    menu("Recording details") {
+        Heading(r.song.title)
+        Hint(
+            listOf(
+                    r.song.artist,
+                    r.song.album,
+                    r.song.year,
+                    if (r.song.duration > 0) stamp(r.song.duration) else "",
+                    r.provider,
+                )
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+        )
+        val local = match(r)
+        if (local != null) {
+            Action(
+                "Play my file",
+                {
+                    play(listOf(local), local)
+                    dialog = null
+                },
+                local.path,
+            )
+            Action("Review metadata and artwork", { corrections(local, r) })
+            Action(
+                "Unlink this recording",
+                {
+                    lib.mapSet("links", r.song.id, null)
+                    lib.mapSet("aliasTags", local.id, null)
+                    val a = c.obj("reject").arr(r.song.id)
+                    a.put(local.id)
+                    lib.mapSet("reject", r.song.id, a)
+                    val e = c.obj("edits").obj(local.id)
+                    e.remove("recording")
+                    lib.mapSet("edits", local.id, e)
+                    dialog = null
+                },
+            )
+        }
+        Action("Match to a file…", { pickMatch(r) })
+        if (r.release.isNotEmpty())
+            Action(
+                "View album track list",
+                { nav(Page("Album online", key = r.release, label = r.song.album)) },
+                r.song.album,
+            )
+        if (r.provider == "MusicBrainz") {
+            var link by remember(r.song.id) { mutableStateOf("") }
+            LaunchedEffect(r.song.id) {
+                link = runCatching { officialLink(lib, r.song.recording) }.getOrDefault("")
+            }
+            if (link.isNotBlank()) Action("Open in provider", { handleLink(link) })
+            Action(
+                "View MusicBrainz entry",
+                { handleLink("https://musicbrainz.org/recording/" + r.song.recording) },
+            )
+        } else {
+            if (r.link.isNotBlank()) Action("Open in provider", { handleLink(r.link) })
+            if (r.song.uri.isNotBlank()) {
+                Action(
+                    "Play next",
+                    {
+                        task {
+                            withContext(Dispatchers.IO) { lib.save(listOf(r.song)) }
+                            queue(listOf(r.song), true)
+                        }
+                    },
+                )
+                Action(
+                    "Add to playlist",
+                    {
+                        task {
+                            withContext(Dispatchers.IO) { lib.save(listOf(r.song)) }
+                            chooseList(listOf(r.song.id))
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+fun Ui.pickMatch(r: ResultTrack) {
+    menu("Choose a local file") {
+        var q by remember { mutableStateOf(r.song.artist) }
+        OutlinedTextField(q, { q = it }, label = { Text("Search your files") }, singleLine = true)
+        library
+            .filter { !it.online && it.matches(q) }
+            .take(60)
+            .forEach { s ->
+                Action(
+                    s.title,
+                    {
+                        menu("Confirm match") {
+                            Hint(
+                                s.path +
+                                    "\n" +
+                                    s.artist +
+                                    " · " +
+                                    stamp(s.duration) +
+                                    "\n\nMatch to " +
+                                    r.song.artist +
+                                    " — " +
+                                    r.song.title +
+                                    "?"
+                            )
+                            Action("Preview my file", { play(listOf(s), s) })
+                            Action(
+                                "Confirm match",
+                                {
+                                    lib.mapSet("links", r.song.id, s.id)
+                                    lib.mapSet("aliasTags", s.id, r.song.json())
+                                    corrections(s, r)
+                                },
+                            )
+                            Action(
+                                "Reject match",
+                                {
+                                    val a = c.obj("reject").arr(r.song.id)
+                                    a.put(s.id)
+                                    lib.mapSet("reject", r.song.id, a)
+                                    dialog = null
+                                },
+                            )
+                        }
+                    },
+                    s.path,
+                )
+            }
+    }
+}
+
+fun Ui.corrections(s: Song, r: ResultTrack) {
+    menu("Review changes") {
+        val proposals =
+            listOf(
+                Triple("title", s.title, r.song.title),
+                Triple("artist", s.artist, r.song.artist),
+                Triple("album", s.album, r.song.album),
+                Triple("year", s.year, r.song.year),
+                Triple(
+                    "disc",
+                    s.disc.toString(),
+                    r.song.disc.takeIf { it > 0 }?.toString().orEmpty(),
+                ),
+                Triple(
+                    "track",
+                    s.track.toString(),
+                    r.song.track.takeIf { it > 0 }?.toString().orEmpty(),
+                ),
+            )
+        val selected = remember { mutableStateListOf<String>() }
+        proposals
+            .filter { it.third.isNotBlank() && it.second != it.third }
+            .forEach { (k, old, new) ->
+                Toggle(
+                    k.replaceFirstChar { it.uppercase() } +
+                        " · " +
+                        old.ifBlank { "(empty)" } +
+                        " → " +
+                        new,
+                    k in selected,
+                ) {
+                    if (it) selected.add(k) else selected.remove(k)
+                }
+            }
+        var cover by remember { mutableStateOf("") }
+        var use by remember { mutableStateOf(false) }
+        if (r.release.isNotEmpty())
+            Action(
+                "Preview release artwork",
+                {
+                    task {
+                        val cached =
+                            withContext(Dispatchers.IO) {
+                                lib.cacheCover(
+                                    "release-" + r.release,
+                                    webBytes(
+                                        "https://coverartarchive.org/release/" +
+                                            r.release +
+                                            "/front-500"
+                                    ),
+                                )
+                            }
+                        cover = cached
+                    }
+                },
+            )
+        if (cover.isNotEmpty()) {
+            Cover(s.copy(art = cover), Modifier.size(110.dp))
+            Toggle("Use this cover", use) { use = it }
+        }
+        Button({
+            val e = c.obj("edits").obj(s.id)
+            proposals.filter { it.first in selected }.forEach { (k, _, v) -> e.put(k, v) }
+            if (use) e.put("art", cover)
+            if (r.song.recording.isNotEmpty()) e.put("recording", r.song.recording)
+            lib.mapSet("edits", s.id, e)
+            lib.mapSet("links", r.song.id, s.id)
+            lib.mapSet("aliasTags", s.id, r.song.json())
+            dialog = null
+            say("Saved in Player")
+        }) {
+            Text("Save selected changes")
+        }
+    }
+}
+
+@Composable
+fun OnlineAlbum(u: Ui) {
+    val id = u.page.key
+    var rows by remember(id) { mutableStateOf<List<ResultTrack>>(emptyList()) }
+    var status by remember(id) { mutableStateOf("Loading track list…") }
+    LaunchedEffect(id) {
+        runCatching { releaseTracks(u.lib, id) }
+            .onSuccess {
+                rows = it
+                status = ""
+            }
+            .onFailure { status = "Album unavailable. Check your connection." }
+    }
+    LazyColumn {
+        item {
+            Heading(u.page.label)
+            if (status.isNotBlank()) Hint(status)
+            else Caps("${rows.count{u.match(it)!=null}} of ${rows.size} on device")
+        }
+        items(rows) { CatalogRow(u, it) }
+    }
+}

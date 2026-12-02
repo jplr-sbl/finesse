@@ -1,3 +1,39 @@
 # Player
 
-Offline-first Android music player.
+An Android music player built for local collections on an SD card or internal storage. Player runs on Android 9 and newer, targets Android 15, and uses Kotlin, Jetpack Compose and Media3.
+
+**[Download Player.apk](https://github.com/jplr-sbl/finesse/raw/refs/heads/main/downloads/Player.apk)** · [Source ZIP](https://github.com/jplr-sbl/finesse/archive/refs/heads/main.zip)
+
+## First use
+
+1. Download the APK on your phone. Open the download and allow that app to install it if Android prompts you.
+2. Open **Player → Add folder**. In the Android picker, choose your SD card, open its Music folder, and tap **Use this folder → Allow**. Add more folders in Settings. Songs begin appearing during the scan.
+3. Tap a song to play the visible list from that point. Use the three-dot menu for **Play next** or **Add to queue**. Hold a song to start a multi-selection.
+4. Tap the mini-player for Now Playing. **Tools** opens speed, A–B loop, sleep and equalizer controls. Synced lyrics accept a same-name .lrc next to the audio file. ID3v2.3/2.4 unsynchronized lyrics are supported for MP3.
+5. Open Settings with the sliders icon. Choose Sleeve, OLED or Studio, preview with your covers, change the accent, control the layout and save named presets.
+
+## Search and online music
+
+Local search works in airplane mode. Embedded art takes priority over folder images. Search online is opt-in. MusicBrainz supplies catalog entries; the Cover Art Archive supplies optional release artwork. Recording metadata is cached. View a result's details to confirm a local file, review individual corrections or preview an alternate cover. Saved matches and corrections live in Player. Player never writes tags into your audio files.
+
+Jamendo streaming needs a registered API client ID. Add yours under **Settings → Online music → Jamendo streaming**. MusicBrainz and local playback need no credentials. Full-track streaming is limited to audio supplied by the provider. MusicBrainz-only results show recording details, album track lists and official listening links when present. Enable Wi-Fi-only streaming in Settings if desired.
+
+## Files, playback and backups
+
+Player stores its index in SQLite and retains read access to the music folders you select. An unavailable folder can be relinked by tapping it in Settings. For a moved collection, select the corresponding folder with the same relative track paths. Library state includes playlists, favorites, history, pins, custom art and saved matches. An exported backup omits audio files, the Jamendo client ID and Android permission grants. Export and import M3U playlists from Playlists. Player reports ambiguous filenames and missing paths during import.
+
+Playback uses a MediaSessionService for media controls, audio focus and background playback. EQ bands and presets depend on the audio output. Decoding support depends on the Android media codecs. Remove or add a home-screen widget using your launcher's usual widget picker.
+
+## Build and verification
+
+Use JDK 17 and an Android SDK with platform 35. Open the root project in Android Studio or run the wrapper.
+
+```sh
+./gradlew testDebugUnitTest assembleDebug
+./gradlew connectedDebugAndroidTest
+./gradlew assembleStandalone
+```
+
+The standalone variant shrinks code/resources and uses the local Android development signing key for sideloading. Debug APKs are under `app/build/outputs/apk/debug/`. Independent builds use the builder's signing identity; updates require the same signer. The repository download is the signed build produced for this project.
+
+The JVM suite exercises search and playlist matching with 1,200 synthetic entries, recording-version distinctions and synced-lyrics parsing. The device suite inserts an original generated MP3 into a temporary music folder and checks scanning, embedded cover extraction, tags, Media3 playback, playlist backup restoration and unavailable-file handling. The fixture is a synthesized tone with generated artwork. Workflow results are available under Actions.

@@ -1,0 +1,689 @@
+package dev.player
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+import org.json.*
+
+val homeSections = listOf("Pinned", "Recent albums", "Recently played")
+
+fun Ui.sections() = c.arr("sections").strings().ifEmpty { homeSections }
+
+fun Ui.openGroup(kind: String, key: String, label: String = key) {
+    nav(Page("Collection", kind, key, label))
+}
+
+@Composable
+fun Home(u: Ui) {
+    val local = u.library.filter { !it.online }
+    val recent = local.sortedByDescending { it.added }.distinctBy { it.albumKey }
+    val hero = u.current ?: recent.firstOrNull()
+    val progress by u.lib.progress.collectAsState()
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 18.dp),
+    ) {
+        item { Heading("Listening room") }
+        item {
+            Row(Modifier.fillMaxWidth().height(186.dp).clip(Round).background(Color(0xffefb58c))) {
+                Column(
+                    Modifier.weight(1.15f)
+                        .fillMaxHeight()
+                        .padding(start = 18.dp, top = 17.dp, bottom = 13.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Caps(
+                        if (hero == null) "Your music"
+                        else if (u.current != null) "Continue listening" else "From your library",
+                        color = Ink,
+                    )
+                    Text(
+                        hero?.title ?: "Bring your\nmusic in.",
+                        color = Ink,
+                        fontSize = 29.sp,
+                        lineHeight = 30.sp,
+                        letterSpacing = (-1.4).sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Surface(
+                        onClick = {
+                            if (hero == null) u.pickFolder()
+                            else {
+                                if (u.current == null) u.play(local, hero)
+                                else if (u.p?.isPlaying != true) u.pause()
+                                u.nav(Page("Now playing"))
+                            }
+                        },
+                        shape = CircleShape,
+                        color = Ink,
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Glyph(
+                                if (hero == null) "plus" else "play",
+                                null,
+                                Modifier.size(13.dp),
+                                Paper,
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                if (hero == null) "Add folder" else "Listen",
+                                color = Paper,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().padding(start = 5.dp)) {
+                    Cover(hero, Modifier.fillMaxSize(), 420, 0)
+                }
+            }
+        }
+        if (progress.isNotBlank()) item { Hint(progress) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Shortcut("heart", "Favorites", u.c.arr("favorites").length(), Modifier.weight(1f)) {
+                    u.openGroup("Favorites", "", "Favorites")
+                }
+                Shortcut(
+                    "folder",
+                    "Folders",
+                    local.distinctBy { it.root + it.folder }.size,
+                    Modifier.weight(1f),
+                ) {
+                    u.group = "Folders"
+                    u.tab("Library")
+                }
+            }
+        }
+        if (local.isEmpty())
+            item {
+                Hint(
+                    "Choose the Music folder on your phone or SD card. Your songs and their covers will appear here."
+                )
+            }
+        u.sections()
+            .filter { it !in u.c.arr("hiddenSections").strings() }
+            .forEach { section ->
+                when (section) {
+                    "Pinned" -> {
+                        val pins = u.c.arr("pins").strings()
+                        if (pins.isNotEmpty()) {
+                            item { Heading("Pinned") }
+                            item {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(pins) { v ->
+                                        val j = JSONObject(v)
+                                        Surface(
+                                            onClick = {
+                                                u.openGroup(
+                                                    j.str("kind"),
+                                                    j.str("key"),
+                                                    j.str("label"),
+                                                )
+                                            },
+                                            shape = Round,
+                                            color = Panel,
+                                        ) {
+                                            Line(j.str("label"), Modifier.padding(14.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "Recent albums" ->
+                        if (recent.isNotEmpty()) {
+                            item { Heading("Recent albums") }
+                            item {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    items(recent.take(18), key = { it.albumKey }) { s ->
+                                        Column(
+                                            Modifier.width(135.dp).clickable {
+                                                u.openGroup(
+                                                    "Albums",
+                                                    s.albumKey,
+                                                    s.album.ifBlank { "Unknown album" },
+                                                )
+                                            }
+                                        ) {
+                                            Cover(s, Modifier.size(135.dp), 250)
+                                            Spacer(Modifier.height(6.dp))
+                                            Line(s.album.ifBlank { "Unknown album" }, bold = true)
+                                            Line(s.albumArtist.ifBlank { s.artist }, color = Muted)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    "Recently played" -> {
+                        val hist = u.c.obj("history")
+                        val played =
+                            hist
+                                .keys()
+                                .asSequence()
+                                .sortedByDescending { hist.obj(it).optLong("at") }
+                                .mapNotNull(u::find)
+                                .take(8)
+                                .toList()
+                        if (played.isNotEmpty()) {
+                            item { Heading("Recently played") }
+                            items(played, key = { it.id }) { SongRow(u, it, played) }
+                        }
+                    }
+                }
+            }
+    }
+}
+
+@Composable
+fun Shortcut(icon: String, label: String, count: Int, mod: Modifier, go: () -> Unit) {
+    Column(mod.clip(Round).background(Panel).clickable(onClick = go).padding(14.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Glyph(icon, null, Modifier.size(20.dp), LocalAccent.current)
+            Caps(count.toString())
+        }
+        Spacer(Modifier.height(12.dp))
+        Line(label, bold = true)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", onTap: (() -> Unit)? = null) {
+    val selected = s.id in u.selected
+    fun select() {
+        if (!u.selected.remove(s.id)) u.selected.add(s.id)
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .background(
+                if (selected) LocalAccent.current.copy(alpha = .14f) else Color.Transparent,
+                Round,
+            )
+            .combinedClickable(
+                onClick = {
+                    if (u.selected.isNotEmpty()) select()
+                    else if (onTap != null) onTap() else u.play(context, s)
+                },
+                onLongClick = { select() },
+            )
+            .padding(vertical = if (LocalDensityMode.current) 3.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(s, Modifier.size(if (LocalDensityMode.current) 38.dp else 48.dp), 110)
+        Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
+            Line(
+                s.title,
+                color = if (u.current?.id == s.id) LocalAccent.current else Paper,
+                bold = true,
+            )
+            Line(
+                detail.ifBlank {
+                    (if (!s.available) "Unavailable · " else "") +
+                        s.artist.ifBlank { "Unknown artist" } +
+                        if (LocalDensityMode.current && s.track > 0) " · #${s.track}" else ""
+                },
+                color = Muted,
+            )
+        }
+        if (s.duration > 0)
+            Text(
+                stamp(s.duration),
+                color = Muted,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        Tool("more", "Options for " + s.title, { u.songMenu(s) })
+    }
+}
+
+fun Ui.songMenu(s: Song) {
+    menu(s.title) {
+        Action("Play next", { queue(listOf(s), true) })
+        Action("Add to queue", { queue(listOf(s)) })
+        Action(
+            if (s.id in c.arr("favorites").strings()) "Remove favorite" else "Add to favorites",
+            {
+                lib.toggle("favorites", s.id)
+                dialog = null
+            },
+        )
+        Action("Add to playlist", { chooseList(listOf(s.id)) })
+        Action(
+            "Go to album",
+            { openGroup("Albums", s.albumKey, s.album.ifBlank { "Unknown album" }) },
+        )
+        Action(
+            "Go to artist",
+            { openGroup("Artists", s.artist, s.artist.ifBlank { "Unknown artist" }) },
+        )
+        Action("Track details & artwork", { trackDetails(s) })
+    }
+}
+
+fun Ui.trackDetails(s: Song) {
+    menu("Track details") {
+        Cover(s, Modifier.fillMaxWidth().height(160.dp), 360)
+        Heading(s.title)
+        Hint(listOf(s.artist, s.album, s.year).filter { it.isNotBlank() }.joinToString(" · "))
+        Hint(
+            listOf(
+                    s.path.ifBlank { s.uri },
+                    s.mime,
+                    if (s.duration > 0) stamp(s.duration) else "",
+                    s.bits.toLongOrNull()?.let { "${it/1000} kbps" }.orEmpty(),
+                    s.rate.toLongOrNull()?.let { "$it Hz" }.orEmpty(),
+                )
+                .filter { it.isNotBlank() }
+                .joinToString("\n")
+        )
+        Action(
+            "Choose artwork from phone",
+            {
+                getImage { file ->
+                    val e = c.obj("edits").obj(s.id)
+                    e.put("art", file)
+                    lib.mapSet("edits", s.id, e)
+                    dialog = null
+                }
+            },
+        )
+        Action(
+            "Find artwork and metadata",
+            {
+                query = (s.artist + " " + s.title).trim()
+                tab("Search")
+                if (!c.optBoolean("online")) lib.set("online", true)
+            },
+        )
+        Action(
+            "Restore file artwork",
+            {
+                val e = c.obj("edits").obj(s.id)
+                e.remove("art")
+                lib.mapSet("edits", s.id, e)
+                dialog = null
+            },
+        )
+        if (c.obj("edits").has(s.id))
+            Action(
+                "Clear saved corrections",
+                {
+                    lib.mapSet("edits", s.id, null)
+                    dialog = null
+                },
+            )
+    }
+}
+
+val categories =
+    listOf(
+        "Songs",
+        "Albums",
+        "Artists",
+        "Album artists",
+        "Genres",
+        "Folders",
+        "Favorites",
+        "Recently added",
+        "Recently played",
+        "Most played",
+        "Never played",
+    )
+
+fun groupKey(s: Song, kind: String) =
+    when (kind) {
+        "Albums" -> s.albumKey
+        "Artists" -> s.artist
+        "Album artists" -> s.albumArtist.ifBlank { s.artist }
+        "Genres" -> s.genre
+        else -> ""
+    }
+
+fun Ui.ordered(s: List<Song>, kind: String): List<Song> {
+    val hist = c.obj("history")
+    val fav = c.arr("favorites").strings().toSet()
+    val sort = c.optString("sort", "Title")
+    val list =
+        when (kind) {
+            "Favorites" -> s.filter { it.id in fav }
+            "Recently played",
+            "Most played" -> s.filter { hist.has(it.id) }
+            "Never played" -> s.filter { !hist.has(it.id) }
+            else -> s
+        }
+    val sorted =
+        when (kind) {
+            "Recently added" -> list.sortedByDescending { it.added }
+            "Recently played" -> list.sortedByDescending { hist.obj(it.id).optLong("at") }
+            "Most played" -> list.sortedByDescending { hist.obj(it.id).optInt("count") }
+            "Albums" -> list.sortedWith(compareBy({ it.disc }, { it.track }, { it.title }))
+            else ->
+                when (sort) {
+                    "Artist" -> list.sortedBy { fold(it.artist) }
+                    "Duration" -> list.sortedBy { it.duration }
+                    "Added" -> list.sortedBy { it.added }
+                    else -> list.sortedBy { fold(it.title) }
+                }
+        }
+    return if (c.optBoolean("reverse")) sorted.reversed() else sorted
+}
+
+@Composable
+fun LibraryScreen(u: Ui) {
+    val page = u.page
+    val sub = page.name == "Collection"
+    val kind = if (sub) page.kind else u.group
+    val lists = u.c.obj("lists")
+    val pl = lists.obj(page.key)
+    val local = u.library.filter { !it.online }
+    val groupMode = !sub && kind in listOf("Albums", "Artists", "Album artists", "Genres")
+    val folder = kind == "Folders"
+    val folderKey = if (sub) page.key else ""
+    val root = folderKey.substringBefore('|')
+    val prefix = folderKey.substringAfter('|', "")
+    val folderSongs =
+        if (folder && sub)
+            local.filter { it.root == root && (prefix.isEmpty() || it.path.startsWith("$prefix/")) }
+        else emptyList()
+    val groups =
+        when {
+            groupMode -> local.groupBy { groupKey(it, kind) }
+            folder && !sub -> local.groupBy { it.root + "|" }
+            folder ->
+                folderSongs
+                    .filter { it.folder != prefix }
+                    .groupBy {
+                        root +
+                            "|" +
+                            (if (prefix.isEmpty()) "" else "$prefix/") +
+                            it.path
+                                .removePrefix(if (prefix.isEmpty()) "" else "$prefix/")
+                                .substringBefore('/')
+                    }
+            else -> emptyMap()
+        }
+    val visible =
+        when {
+            kind == "Playlist" -> pl.arr("ids").strings().mapNotNull(u::find)
+            groupMode || (folder && !sub) -> emptyList()
+            folder -> u.ordered(folderSongs.filter { it.folder == prefix }, "Songs")
+            sub && kind in listOf("Albums", "Artists", "Album artists", "Genres") ->
+                u.ordered(local.filter { groupKey(it, kind) == page.key }, kind)
+            else -> u.ordered(local, kind)
+        }
+    val label = if (sub) page.label else "Library"
+    LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Heading(label, Modifier.weight(1f))
+                if (sub)
+                    Tool(
+                        "plus",
+                        "Pin or unpin collection",
+                        {
+                            u.pin(kind, page.key, label)
+                            u.say("Pins updated")
+                        },
+                    )
+                Tool(
+                    "settings",
+                    "Sort and view",
+                    {
+                        u.menu("Library view") {
+                            Pills(
+                                listOf("Title", "Artist", "Duration", "Added"),
+                                u.c.optString("sort", "Title"),
+                            ) {
+                                u.lib.set("sort", it)
+                            }
+                            Toggle("Reverse order", u.c.optBoolean("reverse")) {
+                                u.lib.set("reverse", it)
+                            }
+                            Toggle("Album grid", u.c.optBoolean("grid", true)) {
+                                u.lib.set("grid", it)
+                            }
+                        }
+                    },
+                )
+            }
+        }
+        if (!sub) item { Pills(categories, u.group) { u.group = it } }
+        if (kind == "Playlist")
+            item { TextButton({ u.playlistMenu(page.key) }) { Text("Manage playlist") } }
+        if (groups.isEmpty() && visible.isEmpty())
+            item {
+                Hint(
+                    if (local.isEmpty()) "Add a music folder to fill your library."
+                    else "No tracks in this collection yet."
+                )
+                if (local.isEmpty()) Button({ u.pickFolder() }) { Text("Choose folder") }
+            }
+        val entries = groups.entries.sortedBy { it.key.lowercase() }
+        if (groupMode && kind == "Albums" && u.c.optBoolean("grid", true))
+            items(entries.chunked(2)) { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { (key, ss) ->
+                        val s = ss.first()
+                        Column(
+                            Modifier.weight(1f)
+                                .clickable {
+                                    u.openGroup(kind, key, s.album.ifBlank { "Unknown album" })
+                                }
+                                .padding(bottom = 12.dp)
+                        ) {
+                            Cover(s, Modifier.fillMaxWidth().aspectRatio(1f), 300)
+                            Line(s.album.ifBlank { "Unknown album" }, bold = true)
+                            Line(s.albumArtist.ifBlank { s.artist }, color = Muted)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        else
+            items(entries) { (key, ss) ->
+                val name =
+                    if (folder)
+                        key.substringAfter('|').substringAfterLast('/').ifBlank {
+                            android.net.Uri.decode(key.substringBefore('|').substringAfterLast('/'))
+                        }
+                    else if (kind == "Albums") ss.first().album else key
+                Action(
+                    name.ifBlank { "Unknown" },
+                    { u.openGroup(kind, key, name.ifBlank { "Unknown" }) },
+                    "${ss.size} tracks",
+                )
+            }
+        if (visible.isNotEmpty())
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Caps("${visible.size} tracks", Modifier.weight(1f))
+                    TextButton({
+                        u.play(visible, visible.first())
+                        u.p?.shuffleModeEnabled = false
+                    }) {
+                        Text("Play all")
+                    }
+                    TextButton({
+                        u.play(visible, visible.random())
+                        u.p?.shuffleModeEnabled = true
+                    }) {
+                        Text("Shuffle")
+                    }
+                }
+            }
+        itemsIndexed(visible) { i, s ->
+            SongRow(u, s, visible)
+            if (kind == "Playlist")
+                Row {
+                    TextButton({ if (i > 0) u.moveList(page.key, i, i - 1) }, enabled = i > 0) {
+                        Text("Move up")
+                    }
+                    TextButton({ u.removeFromList(page.key, i) }) { Text("Remove") }
+                }
+        }
+    }
+}
+
+fun Ui.moveList(id: String, from: Int, to: Int) =
+    lib.updateList(id) {
+        val a = it.arr("ids").strings().toMutableList()
+        if (from in a.indices && to in a.indices) a.add(to, a.removeAt(from))
+        it.put("ids", JSONArray(a))
+    }
+
+fun Ui.removeFromList(id: String, index: Int) =
+    lib.updateList(id) {
+        val a = it.arr("ids")
+        a.remove(index)
+    }
+
+fun Ui.playlistMenu(id: String) {
+    val list = c.obj("lists").obj(id)
+    menu(list.str("name")) {
+        Action(
+            "Rename",
+            {
+                ask("Playlist name", list.str("name")) { name ->
+                    lib.updateList(id) { it.put("name", name) }
+                    if (page.kind == "Playlist") {
+                        stack.removeAt(stack.lastIndex)
+                        openGroup("Playlist", id, name)
+                    }
+                }
+            },
+        )
+        Action(
+            "Duplicate",
+            {
+                lib.playlist(
+                    list.str("name") + " copy",
+                    list.arr("ids").strings(),
+                    list.str("cover"),
+                )
+                dialog = null
+            },
+        )
+        Action(
+            "Choose cover",
+            {
+                getImage { file ->
+                    lib.updateList(id) { it.put("cover", file) }
+                    dialog = null
+                }
+            },
+        )
+        Action(
+            "Export M3U",
+            {
+                val songs = list.arr("ids").strings().mapNotNull(::find)
+                export(list.str("name") + ".m3u") { out ->
+                    out.bufferedWriter().use { w ->
+                        w.appendLine("#EXTM3U")
+                        songs.forEach { s ->
+                            w.appendLine("#EXTINF:${s.duration/1000},${s.artist} - ${s.title}")
+                            w.appendLine(if (s.online) s.uri else s.path)
+                        }
+                    }
+                }
+                dialog = null
+            },
+        )
+        Action(
+            "Delete playlist",
+            {
+                menu("Delete playlist?") {
+                    Action(
+                        "Delete " + list.str("name"),
+                        {
+                            lib.mapSet("lists", id, null)
+                            tab("Playlists")
+                        },
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun Playlists(u: Ui) {
+    val lists = u.c.obj("lists")
+    LazyColumn {
+        item {
+            Heading("Playlists")
+            Row {
+                TextButton({ u.ask("Playlist name") { u.lib.playlist(it, emptyList()) } }) {
+                    Text("Create playlist")
+                }
+                TextButton({
+                    u.import(arrayOf("*/*")) { uri ->
+                        u.task {
+                            val (ids, missing) =
+                                withContext(Dispatchers.IO) {
+                                    val lines =
+                                        u.lib
+                                            .text(uri.toString())
+                                            .lineSequence()
+                                            .map { it.trim().removePrefix("\uFEFF") }
+                                            .filter { it.isNotEmpty() && !it.startsWith('#') }
+                                            .toList()
+                                    val songs = u.lib.songs.value.values.toList()
+                                    val pairs = lines.map { it to resolvePlaylistLine(it, songs) }
+                                    pairs.mapNotNull { it.second?.id } to
+                                        pairs.filter { it.second == null }.map { it.first }
+                                }
+                            u.lib.playlist("Imported playlist", ids)
+                            u.menu("Playlist imported") {
+                                Hint("${ids.size} matched · ${missing.size} need relinking")
+                                missing.forEach { Hint(it) }
+                            }
+                        }
+                    }
+                }) {
+                    Text("Import M3U")
+                }
+            }
+        }
+        if (lists.length() == 0)
+            item { Hint("Create a playlist or import an M3U from your music folder.") }
+        items(lists.keys().asSequence().toList()) { id ->
+            val pl = lists.obj(id)
+            val ids = pl.arr("ids").strings()
+            val sample = ids.firstNotNullOfOrNull(u::find)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable { u.openGroup("Playlist", id, pl.str("name")) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cover(
+                    if (pl.str("cover").isNotBlank())
+                        Song(id, pl.str("name"), art = pl.str("cover"))
+                    else sample,
+                    Modifier.size(58.dp),
+                )
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Line(pl.str("name"), bold = true)
+                    Line("${ids.size} tracks", color = Muted)
+                }
+                Tool("more", "Playlist options", { u.playlistMenu(id) })
+            }
+        }
+    }
+}

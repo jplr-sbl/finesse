@@ -1,0 +1,417 @@
+package dev.player
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+
+@Composable
+fun NowPlaying(u: Ui) {
+    val s = u.current
+    val player = u.p
+    if (s == null || player == null) {
+        Hint("Play a song from your library to open Now Playing.")
+        return
+    }
+    val tick = u.ticker
+    val theme = u.c.optString("theme", "Sleeve")
+    val studio = theme == "Studio"
+    val bmp = coverBitmap(s.art, 128)
+    val hue =
+        remember(bmp) {
+            bmp?.let {
+                val px = it.getPixel(it.width / 2, it.height / 3)
+                Color(px).copy(alpha = .28f)
+            } ?: Color.Transparent
+        }
+    var drag by remember(s.id) { mutableStateOf<Float?>(null) }
+    val duration = player.duration.coerceAtLeast(0)
+    val position = player.currentPosition.coerceAtLeast(0)
+    val maxArt = u.c.optInt("artSize", 340)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(if (studio) 6.dp else 12.dp),
+    ) {
+        Box(
+            Modifier.fillMaxWidth()
+                .background(
+                    if (theme == "Sleeve") Brush.verticalGradient(listOf(hue, Color.Transparent))
+                    else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)),
+                    Round,
+                )
+                .padding(if (studio) 6.dp else 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Cover(
+                s,
+                Modifier.widthIn(max = if (studio) (maxArt * .58).dp else maxArt.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(1f),
+                720,
+            )
+        }
+        Caps(
+            if (s.online) "Streaming · Jamendo"
+            else "On device" + if (studio && s.mime.isNotBlank()) " · " + s.mime else ""
+        )
+        Heading(s.title)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    s.artist.ifBlank { "Unknown artist" },
+                    Modifier.clickable {
+                        u.openGroup("Artists", s.artist, s.artist.ifBlank { "Unknown artist" })
+                    },
+                    color = Paper,
+                    fontSize = 18.sp,
+                )
+                Text(
+                    s.album.ifBlank { "Unknown album" },
+                    Modifier.clickable {
+                        u.openGroup("Albums", s.albumKey, s.album.ifBlank { "Unknown album" })
+                    },
+                    color = Muted,
+                    fontSize = 14.sp,
+                )
+            }
+            Tool(
+                "heart",
+                "Toggle favorite",
+                { u.lib.toggle("favorites", s.id) },
+                if (s.id in u.c.arr("favorites").strings()) LocalAccent.current else Muted,
+            )
+        }
+        Column {
+            Slider(
+                drag ?: (position.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f),
+                { drag = it },
+                enabled = duration > 0,
+                onValueChangeFinished = {
+                    drag?.let { player.seekTo((it * duration).toLong()) }
+                    drag = null
+                },
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Caps(stamp(drag?.let { (it * duration).toLong() } ?: position))
+                Caps("−" + stamp(duration - (drag?.let { (it * duration).toLong() } ?: position)))
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            Tool(
+                "shuffle",
+                "Toggle shuffle",
+                { player.shuffleModeEnabled = !player.shuffleModeEnabled },
+                if (player.shuffleModeEnabled) LocalAccent.current else Muted,
+            )
+            Tool("prev", "Previous track", { player.seekToPrevious() })
+            BigPlay(player.isPlaying, { u.pause() }, if (studio) 54 else 66)
+            Tool("next", "Next track", { player.seekToNextMediaItem() })
+            Box {
+                Tool(
+                    "repeat",
+                    "Change repeat mode",
+                    { player.repeatMode = (player.repeatMode + 1) % 3 },
+                    if (player.repeatMode != 0) LocalAccent.current else Muted,
+                )
+                if (player.repeatMode == 1)
+                    Text(
+                        "1",
+                        Modifier.align(Alignment.Center),
+                        fontSize = 9.sp,
+                        color = LocalAccent.current,
+                    )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val buttons =
+                u.c.arr("shortcuts").strings().ifEmpty { listOf("Queue", "Lyrics", "Tools") }
+            buttons.forEach { label ->
+                TextButton({
+                    when (label) {
+                        "Queue" -> u.nav(Page("Queue"))
+                        "Lyrics" -> u.lyrics(s)
+                        "Tools" -> u.audioTools()
+                        "Details" -> u.trackDetails(s)
+                        "Playlist" -> u.chooseList(listOf(s.id))
+                    }
+                }) {
+                    Text(label)
+                }
+            }
+            Tool("more", "Track options", { u.songMenu(s) })
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+fun Ui.lyrics(s: Song) {
+    menu("Lyrics") {
+        var words by remember(s.id) { mutableStateOf(s.lyrics) }
+        LaunchedEffect(s.id, s.lrc) {
+            if (s.lrc.isNotEmpty())
+                words =
+                    withContext(Dispatchers.IO) {
+                        runCatching { lib.text(s.lrc) }.getOrDefault("").ifBlank { s.lyrics }
+                    }
+        }
+        val lines = remember(words) { timedLyrics(words) }
+        val tick = ticker
+        if (lines.isEmpty())
+            Hint(
+                words.ifBlank {
+                    "No lyrics found. Place a .lrc file beside the song with the same filename, then rescan."
+                }
+            )
+        else {
+            val at = p?.currentPosition ?: 0
+            val active = lines.indexOfLast { it.at <= at }
+            lines.forEachIndexed { i, line ->
+                Text(
+                    line.words.ifBlank { "♪" },
+                    Modifier.fillMaxWidth()
+                        .clickable { p?.seekTo(line.at) }
+                        .padding(vertical = 6.dp),
+                    color = if (i == active) LocalAccent.current else Muted,
+                    fontSize = if (i == active) 19.sp else 16.sp,
+                )
+            }
+        }
+    }
+}
+
+fun Ui.audioTools() {
+    val svc = service ?: return
+    val player = svc.player
+    menu("Playback tools") {
+        val tick = ticker
+        Caps("Playback speed")
+        Pills(
+            listOf("0.75", "1.0", "1.25", "1.5", "2.0"),
+            player.playbackParameters.speed.toString(),
+        ) {
+            player.setPlaybackSpeed(it.toFloat())
+        }
+        Caps("Sleep timer")
+        if (svc.sleepAt > 0) Hint("Stops in " + stamp(svc.sleepAt - System.currentTimeMillis()))
+        Pills(
+            listOf("Off", "15 min", "30 min", "60 min", "Finish track"),
+            if (svc.finishTrack) "Finish track" else if (svc.sleepAt == 0L) "Off" else "",
+        ) { v ->
+            svc.finishTrack = v == "Finish track"
+            svc.sleepAt =
+                v.substringBefore(' ').toLongOrNull()?.let {
+                    System.currentTimeMillis() + it * 60000
+                } ?: 0L
+        }
+        Caps("A–B loop")
+        Hint(
+            "A " +
+                (if (svc.a >= 0) stamp(svc.a) else "—") +
+                "    B " +
+                (if (svc.b >= 0) stamp(svc.b) else "—")
+        )
+        Row {
+            TextButton({
+                svc.a = player.currentPosition
+                svc.b = -1
+            }) {
+                Text("Set A")
+            }
+            TextButton({
+                if (svc.a >= 0 && player.currentPosition > svc.a) svc.b = player.currentPosition
+                else say("Set A before B")
+            }) {
+                Text("Set B")
+            }
+            TextButton({
+                svc.a = -1
+                svc.b = -1
+            }) {
+                Text("Clear")
+            }
+        }
+        Action("Equalizer", { equalizer() })
+    }
+}
+
+fun Ui.equalizer() {
+    val svc = service ?: return
+    svc.equalize()
+    menu("Equalizer") {
+        val eq = svc.eq
+        if (eq == null)
+            Hint("This audio output has no available equalizer. Try again while a song is playing.")
+        else {
+            Toggle("Enable equalizer", c.optBoolean("eqEnabled")) {
+                lib.set("eqEnabled", it)
+                runCatching { eq.enabled = it }
+            }
+            val names = (0 until eq.numberOfPresets).map { eq.getPresetName(it.toShort()) }
+            Pills(
+                listOf("Custom") + names,
+                names.getOrNull(c.optInt("eqPreset", -1)) ?: "Custom",
+            ) { v ->
+                lib.set("eqPreset", names.indexOf(v))
+                svc.equalize()
+            }
+            for (i in 0 until eq.numberOfBands) {
+                val band = i.toShort()
+                val range = eq.bandLevelRange
+                var v by remember(eq, i) { mutableFloatStateOf(eq.getBandLevel(band).toFloat()) }
+                Caps("${eq.getCenterFreq(band)/1000} Hz    ${(v/100).toInt()} dB")
+                Slider(
+                    v,
+                    {
+                        v = it
+                        runCatching { eq.setBandLevel(band, it.toInt().toShort()) }
+                    },
+                    valueRange = range[0].toFloat()..range[1].toFloat(),
+                    onValueChangeFinished = {
+                        lib.set("eqPreset", -1)
+                        lib.mapSet("bands", "$i", v.toInt())
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun QueueScreen(u: Ui) {
+    val player = u.p ?: return
+    val tick = u.ticker
+    val count = player.mediaItemCount
+    val items = (0 until count).map { player.getMediaItemAt(it) }
+    fun clear() {
+        val old = items
+        val start = player.currentMediaItemIndex
+        val pos = player.currentPosition
+        player.clearMediaItems()
+        u.say("Queue cleared", "Undo") {
+            if (old.isNotEmpty()) {
+                player.setMediaItems(old, start.coerceIn(old.indices), pos)
+                player.prepare()
+            }
+        }
+    }
+    LazyColumn {
+        item {
+            Heading("Up next")
+            Caps("$count tracks")
+            Row {
+                TextButton(
+                    {
+                        u.ask("Save queue as playlist") {
+                            u.lib.playlist(it, items.map { m -> m.mediaId })
+                        }
+                    },
+                    enabled = count > 0,
+                ) {
+                    Text("Save playlist")
+                }
+                TextButton({ clear() }, enabled = count > 0) { Text("Clear queue") }
+            }
+        }
+        itemsIndexed(items) { index, item ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                var distance by remember { mutableFloatStateOf(0f) }
+                Box(
+                    Modifier.size(38.dp).pointerInput(index, count) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { distance = 0f },
+                            onDragEnd = {
+                                val target =
+                                    (index + (distance / 55.dp.toPx()).toInt()).coerceIn(
+                                        0,
+                                        count - 1,
+                                    )
+                                if (target != index) player.moveMediaItem(index, target)
+                            },
+                        ) { change, delta ->
+                            change.consume()
+                            distance += delta.y
+                        }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph("library", "Hold and drag to reorder", Modifier.size(16.dp), Muted)
+                }
+                val s = u.find(item.mediaId)
+                Cover(s, Modifier.size(40.dp))
+                Column(
+                    Modifier.weight(1f)
+                        .clickable {
+                            player.seekTo(index, 0)
+                            player.prepare()
+                            player.play()
+                        }
+                        .padding(horizontal = 8.dp)
+                ) {
+                    Line(
+                        item.mediaMetadata.title.toString(),
+                        color =
+                            if (player.currentMediaItemIndex == index) LocalAccent.current
+                            else Paper,
+                        bold = true,
+                    )
+                    Line(item.mediaMetadata.artist?.toString().orEmpty(), color = Muted)
+                }
+                Tool(
+                    "more",
+                    "Queue item options",
+                    {
+                        u.menu("Queue item") {
+                            if (index > 0)
+                                Action(
+                                    "Move up",
+                                    {
+                                        player.moveMediaItem(index, index - 1)
+                                        u.dialog = null
+                                    },
+                                )
+                            if (index < count - 1)
+                                Action(
+                                    "Move down",
+                                    {
+                                        player.moveMediaItem(index, index + 1)
+                                        u.dialog = null
+                                    },
+                                )
+                            Action(
+                                "Remove",
+                                {
+                                    player.removeMediaItem(index)
+                                    u.dialog = null
+                                    u.say("Removed from queue", "Undo") {
+                                        player.addMediaItem(
+                                            index.coerceAtMost(player.mediaItemCount),
+                                            item,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+}

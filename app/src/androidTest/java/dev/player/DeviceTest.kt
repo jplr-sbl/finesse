@@ -1,0 +1,128 @@
+package dev.player
+
+import android.content.*
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.*
+import java.util.concurrent.TimeUnit
+import org.junit.*
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DeviceTest {
+    private val ins = InstrumentationRegistry.getInstrumentation()
+    private val ctx = ins.targetContext
+    private val lib = (ctx.applicationContext as PlayerApp).lib
+
+    private fun until(label: String, ms: Long = 60000, test: () -> Boolean) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) {
+            if (test()) return
+            Thread.sleep(150)
+        }
+        Assert.fail(label)
+    }
+
+    @Test
+    fun indexPlayBackUpAndRestore() {
+        val folder = "Music/PlayerTest" + System.nanoTime()
+        val cr = ctx.contentResolver
+        val songUri =
+            cr.insert(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, "07 station.mp3")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "audio/mpeg")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                },
+            )!!
+        val root =
+            DocumentsContract.buildTreeDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:$folder",
+            )
+        val previous = lib.config.value.toString()
+        var controller: MediaController? = null
+        ins.uiAutomation.adoptShellPermissionIdentity("android.permission.MANAGE_DOCUMENTS")
+        try {
+            cr.openOutputStream(songUri)!!.use { out ->
+                ins.context.assets.open("station.mp3").use { it.copyTo(out) }
+            }
+            cr.update(
+                songUri,
+                ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                null,
+                null,
+            )
+            lib.addRoot(root)
+            until("SD-style folder scan failed: " + lib.progress.value) {
+                lib.songs.value.values.any {
+                    it.root == root.toString() && it.title == "Glass Station"
+                }
+            }
+            val s = lib.songs.value.values.first { it.root == root.toString() }
+            Assert.assertEquals(7, s.track)
+            Assert.assertEquals(2, s.disc)
+            Assert.assertEquals("Transit Choir", s.artist)
+            Assert.assertTrue(File(Uri.parse(s.art).path!!).exists())
+            Assert.assertTrue(s.duration > 11000)
+            val future =
+                MediaController.Builder(
+                        ctx,
+                        SessionToken(ctx, ComponentName(ctx, Playback::class.java)),
+                    )
+                    .buildAsync()
+            controller = future.get(35, TimeUnit.SECONDS)
+            val p = controller
+            ins.runOnMainSync {
+                p.setMediaItems(listOf(s.item(), s.item()))
+                p.prepare()
+                p.play()
+            }
+            until("Media3 failed to play local MP3") {
+                var ok = false
+                ins.runOnMainSync { ok = p.isPlaying && p.currentPosition > 100 }
+                ok
+            }
+            ins.runOnMainSync {
+                p.pause()
+                p.seekTo(0, 3000)
+            }
+            val list = lib.playlist("fixture", listOf(s.id))
+            lib.toggle("favorites", s.id)
+            val backup = ByteArrayOutputStream().also(lib::exportBackup).toByteArray()
+            lib.mapSet("lists", list, null)
+            lib.importBackup(backup.inputStream())
+            Assert.assertEquals(
+                s.id,
+                lib.config.value.obj("lists").obj(list).arr("ids").getString(0),
+            )
+            Assert.assertTrue(s.id in lib.config.value.arr("favorites").strings())
+            cr.delete(songUri, null, null)
+            lib.scan()
+            until("Unavailable file was not retained") { lib.songs.value[s.id]?.available == false }
+            Assert.assertTrue(lib.config.value.obj("lists").has(list))
+        } finally {
+            controller?.let { p ->
+                ins.runOnMainSync {
+                    p.pause()
+                    p.clearMediaItems()
+                    p.release()
+                }
+            }
+            cr.delete(songUri, null, null)
+            lib.edit { c ->
+                c.keys().asSequence().toList().forEach { c.remove(it) }
+                val old = org.json.JSONObject(previous)
+                old.keys().forEach { c.put(it, old.get(it)) }
+            }
+            ins.uiAutomation.dropShellPermissionIdentity()
+        }
+    }
+}

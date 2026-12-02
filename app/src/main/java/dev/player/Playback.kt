@@ -1,0 +1,311 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package dev.player
+
+import android.app.PendingIntent
+import android.content.*
+import android.media.audiofx.Equalizer
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+fun Song.item() =
+    MediaItem.Builder()
+        .setMediaId(id)
+        .setUri(uri)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .setArtworkUri(art.takeIf { it.isNotBlank() }?.let(Uri::parse))
+                .build()
+        )
+        .build()
+
+class Playback : MediaSessionService() {
+    lateinit var player: ExoPlayer
+    lateinit var session: MediaSession
+    private val lib
+        get() = (application as PlayerApp).lib
+
+    private val handler = Handler(Looper.getMainLooper())
+    var a = -1L
+    var b = -1L
+    var sleepAt = 0L
+    var finishTrack = false
+    var eq: Equalizer? = null
+    private val failed = mutableSetOf<String>()
+    private var playedId = ""
+    private var ticks = 0
+    private var recovering = false
+
+    companion object {
+        val active = MutableStateFlow<Playback?>(null)
+        val notice = MutableStateFlow("")
+    }
+
+    private val clock =
+        object : Runnable {
+            override fun run() {
+                if (player.isPlaying && a >= 0 && b > a && player.currentPosition >= b)
+                    player.seekTo(a)
+                if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
+                    player.pause()
+                    sleepAt = 0
+                }
+                if (player.isPlaying && ++ticks % 20 == 0) savePosition()
+                handler.postDelayed(this, 250)
+            }
+        }
+
+    fun equalize() {
+        runCatching { eq?.release() }
+        eq = null
+        if (player.audioSessionId <= 0) return
+        eq =
+            runCatching {
+                    Equalizer(0, player.audioSessionId).apply {
+                        enabled = lib.config.value.optBoolean("eqEnabled")
+                        val preset = lib.config.value.optInt("eqPreset", -1)
+                        if (preset in 0 until numberOfPresets) usePreset(preset.toShort())
+                        else {
+                            val levels = lib.config.value.obj("bands")
+                            for (i in 0 until numberOfBands) if (levels.has("$i"))
+                                setBandLevel(
+                                    i.toShort(),
+                                    levels
+                                        .optInt("$i")
+                                        .coerceIn(
+                                            bandLevelRange[0].toInt(),
+                                            bandLevelRange[1].toInt(),
+                                        )
+                                        .toShort(),
+                                )
+                        }
+                    }
+                }
+                .getOrNull()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val data =
+            ResolvingDataSource.Factory(DefaultDataSource.Factory(this)) { spec ->
+                if (
+                    spec.uri.scheme in listOf("http", "https") &&
+                        lib.config.value.optBoolean("wifiOnly") &&
+                        !wifi(this)
+                )
+                    throw java.io.IOException("Streaming is restricted to Wi-Fi")
+                spec
+            }
+        player =
+            ExoPlayer.Builder(this)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(data))
+                .build()
+                .apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(C.USAGE_MEDIA)
+                            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                            .build(),
+                        true,
+                    )
+                    setHandleAudioBecomingNoisy(true)
+                    setWakeMode(C.WAKE_MODE_LOCAL)
+                }
+        session =
+            MediaSession.Builder(this, player)
+                .setSessionActivity(
+                    PendingIntent.getActivity(
+                        this,
+                        0,
+                        Intent(this, MainActivity::class.java),
+                        PendingIntent.FLAG_IMMUTABLE,
+                    )
+                )
+                .build()
+        restore()
+        player.addListener(
+            object : Player.Listener {
+                override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                    equalize()
+                }
+
+                override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                    a = -1
+                    b = -1
+                    playedId = ""
+                    if (
+                        finishTrack &&
+                            reason in
+                                listOf(
+                                    Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+                                    Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
+                                )
+                    ) {
+                        player.pause()
+                        finishTrack = false
+                    }
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && !recovering)
+                        failed.clear()
+                    count()
+                    save()
+                    MusicWidget.refresh(this@Playback)
+                }
+
+                private fun count() {
+                    val id = player.currentMediaItem?.mediaId.orEmpty()
+                    if (player.isPlaying && id.isNotBlank() && id != playedId) {
+                        playedId = id
+                        lib.played(id)
+                    }
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) {
+                        failed.clear()
+                        count()
+                    }
+                    savePosition()
+                    MusicWidget.refresh(this@Playback)
+                }
+
+                override fun onEvents(p: Player, events: Player.Events) {
+                    if (
+                        events.containsAny(
+                            Player.EVENT_TIMELINE_CHANGED,
+                            Player.EVENT_REPEAT_MODE_CHANGED,
+                            Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                            Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+                            Player.EVENT_POSITION_DISCONTINUITY,
+                        )
+                    )
+                        save()
+                }
+
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_ENDED) {
+                        finishTrack = false
+                        save()
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    player.currentMediaItem?.mediaId?.let { failed += it }
+                    notice.value =
+                        "Unavailable: " + (player.currentMediaItem?.mediaMetadata?.title ?: "track")
+                    var next = player.nextMediaItemIndex
+                    if (next == player.currentMediaItemIndex)
+                        next = player.currentMediaItemIndex + 1
+                    if (
+                        next in 0 until player.mediaItemCount &&
+                            player.getMediaItemAt(next).mediaId !in failed
+                    ) {
+                        recovering = true
+                        try {
+                            player.seekTo(next, 0)
+                            player.prepare()
+                            player.play()
+                        } finally {
+                            recovering = false
+                        }
+                    } else player.pause()
+                }
+            }
+        )
+        active.value = this
+        handler.post(clock)
+    }
+
+    private fun savePosition() {
+        lib.prefs
+            .edit()
+            .putString("positionId", player.currentMediaItem?.mediaId)
+            .putLong("positionMs", player.currentPosition)
+            .apply()
+    }
+
+    private fun save() {
+        savePosition()
+        val arr = JSONArray()
+        for (i in 0 until player.mediaItemCount) {
+            val item = player.getMediaItemAt(i)
+            val m = item.mediaMetadata
+            arr.put(
+                JSONObject()
+                    .put("id", item.mediaId)
+                    .put("uri", item.localConfiguration?.uri.toString())
+                    .put("title", m.title?.toString())
+                    .put("artist", m.artist?.toString())
+                    .put("album", m.albumTitle?.toString())
+                    .put("art", m.artworkUri?.toString())
+            )
+        }
+        val q =
+            JSONObject()
+                .put("items", arr)
+                .put("index", player.currentMediaItemIndex)
+                .put("pos", player.currentPosition)
+                .put("shuffle", player.shuffleModeEnabled)
+                .put("repeat", player.repeatMode)
+                .put("speed", player.playbackParameters.speed.toDouble())
+        val order = JSONArray()
+        val timeline = player.currentTimeline
+        var ix = timeline.getFirstWindowIndex(true)
+        while (ix != C.INDEX_UNSET) {
+            order.put(ix)
+            ix = timeline.getNextWindowIndex(ix, Player.REPEAT_MODE_OFF, true)
+        }
+        q.put("order", order)
+        lib.prefs.edit().putString("queue", q.toString()).apply()
+    }
+
+    private fun restore() {
+        runCatching {
+            val q = JSONObject(lib.prefs.getString("queue", "{}")!!)
+            val songs = q.arr("items").objects().map { it.song().item() }
+            if (songs.isNotEmpty()) {
+                val ix = q.optInt("index").coerceIn(songs.indices)
+                val offset =
+                    if (lib.prefs.getString("positionId", "") == songs[ix].mediaId)
+                        lib.prefs.getLong("positionMs", q.optLong("pos"))
+                    else q.optLong("pos")
+                player.setMediaItems(songs, ix, offset.coerceAtLeast(0))
+                val order = q.arr("order")
+                if (order.length() == songs.size)
+                    player.setShuffleOrder(
+                        androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(
+                            IntArray(order.length()) { order.getInt(it) },
+                            0L,
+                        )
+                    )
+                player.shuffleModeEnabled = q.optBoolean("shuffle")
+                player.repeatMode = q.optInt("repeat")
+                player.setPlaybackSpeed(q.optDouble("speed", 1.0).toFloat())
+                player.prepare()
+            }
+        }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    override fun onDestroy() {
+        save()
+        handler.removeCallbacksAndMessages(null)
+        eq?.release()
+        session.release()
+        player.release()
+        active.value = null
+        super.onDestroy()
+    }
+}
