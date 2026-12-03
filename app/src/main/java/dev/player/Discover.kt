@@ -28,13 +28,14 @@ fun SearchScreen(u: Ui) {
     val online = u.c.optBoolean("online")
     var page by remember { mutableStateOf(CatalogPage(emptyList())) }
     var busy by remember { mutableStateOf(false) }
+    val filters=u.c.obj("searchFilters")
     val aliases = u.c.obj("aliasTags")
     val local =
-        remember(u.library, q, aliases.toString()) {
-            if (q.isEmpty()) emptyList()
+        remember(u.library, q, aliases.toString(),filters.toString(),u.c.obj("history").toString()) {
+            if (q.isEmpty() && filters.length()==0) emptyList()
             else
                 u.library.filter {
-                    !it.online &&
+                    !it.online && u.filterTrack(it,filters) &&
                         (it.matches(q) || aliases.optJSONObject(it.id)?.song()?.matches(q) == true)
                 }
         }
@@ -75,6 +76,7 @@ fun SearchScreen(u: Ui) {
     LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
         item {
             Heading("Search")
+            TextButton({u.advancedSearch()}){Text("Filters and saved searches")}
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 u.query,
@@ -94,7 +96,7 @@ fun SearchScreen(u: Ui) {
             )
             Toggle("Include online catalog", online) { u.lib.set("online", it) }
         }
-        if (q.isEmpty())
+        if (q.isEmpty() && filters.length()==0)
             item {
                 Heading("Browse your music")
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){

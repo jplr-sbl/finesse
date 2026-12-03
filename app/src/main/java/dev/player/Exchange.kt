@@ -62,7 +62,11 @@ fun Library.exportBackup(out: OutputStream) {
     }
 }
 
-fun Library.importBackup(input: InputStream) {
+class PlayerBackup(val settings:JSONObject,val streams:List<Song>,val covers:Map<String,ByteArray>)
+
+fun Library.importBackup(input:InputStream) = applyBackup(readBackup(input),replace=true)
+
+fun readBackup(input: InputStream):PlayerBackup {
     val covers = mutableMapOf<String, ByteArray>()
     var meta: JSONObject? = null
     var total = 0
@@ -89,7 +93,13 @@ fun Library.importBackup(input: InputStream) {
     }
     val j = requireNotNull(meta)
     require(j.str("format") == "player-backup-1") { "Unrecognized backup" }
-    val c = j.getJSONObject("settings")
+    val streams=j.arr("streams").objects().map{it.song()}.filter{it.online && it.id.startsWith("jam:") && it.uri.startsWith("https://")}
+    return PlayerBackup(j.getJSONObject("settings"),streams,covers)
+}
+
+fun Library.applyBackup(backup:PlayerBackup,replace:Boolean=false,playlists:Boolean=true,favorites:Boolean=true,appearance:Boolean=true){
+    val c=JSONObject(backup.settings.toString())
+    val covers=backup.covers
     fun restore(m: JSONObject, key: String) {
         val v = m.str(key)
         if (v.startsWith("cover:")) {
@@ -103,17 +113,39 @@ fun Library.importBackup(input: InputStream) {
     c.obj("presets").let { m -> m.keys().forEach { restore(m.obj(it),"wallpaper") } }
     c.obj("edits").let { m -> m.keys().forEach { restore(m.obj(it), "art") } }
     c.obj("lists").let { m -> m.keys().forEach { restore(m.obj(it), "cover") } }
-    val streams =
-        j.arr("streams")
-            .objects()
-            .map { it.song() }
-            .filter { it.online && it.id.startsWith("jam:") && it.uri.startsWith("https://") }
-    save(streams)
+    if(playlists || replace)save(backup.streams)
     edit { old ->
-        val key = old.str("jamendo")
-        old.keys().asSequence().toList().forEach { old.remove(it) }
-        c.keys().forEach { old.put(it, c.get(it)) }
-        old.put("jamendo", key)
+        if(replace){
+            val key=old.str("jamendo")
+            old.keys().asSequence().toList().forEach { old.remove(it) }
+            c.keys().forEach { old.put(it,c.get(it)) }
+            old.put("jamendo",key)
+        }else{
+            if(playlists){
+                val lists=old.obj("lists")
+                c.obj("lists").keys().forEach { id ->
+                    val item=c.obj("lists").obj(id)
+                    if(!lists.has(id))lists.put(id,item)
+                    else if(lists.obj(id).toString()!=item.toString()){
+                        item.put("name",item.str("name")+" (imported)")
+                        lists.put(UUID.randomUUID().toString(),item)
+                    }
+                }
+                old.put("lists",lists)
+                old.put("playlistFolders",JSONArray((old.arr("playlistFolders").strings()+c.arr("playlistFolders").strings()).distinct()))
+            }
+            if(favorites)old.put("favorites",JSONArray((old.arr("favorites").strings()+c.arr("favorites").strings()).distinct()))
+            if(appearance){
+                appearanceKeys.forEach{key->if(c.has(key))old.put(key,c.get(key))}
+                val presets=old.obj("presets")
+                c.obj("presets").keys().forEach{key->
+                    val value=c.obj("presets").get(key)
+                    val name=if(presets.has(key)&&presets.get(key).toString()!=value.toString())"$key (imported)" else key
+                    presets.put(name,value)
+                }
+                old.put("presets",presets)
+            }
+        }
     }
-    scan()
+    if(replace)scan()
 }

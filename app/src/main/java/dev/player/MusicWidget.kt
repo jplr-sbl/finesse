@@ -94,3 +94,44 @@ class MusicWidget : AppWidgetProvider() {
         )
     }
 }
+
+class CollectionWidget:AppWidgetProvider(){
+    override fun onUpdate(context:Context,manager:AppWidgetManager,ids:IntArray){
+        val config=(context.applicationContext as PlayerApp).lib.config.value
+        ids.forEach{id->
+            val latest=config.obj("widgetCollections").obj(id.toString())
+            val kind=latest.optString("kind","daily")
+            val key=latest.optString("key","mix")
+            val title=latest.optString("title","Daily Mix")
+            val intent=collectionIntent(context,kind,key)
+            val pending=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val view=RemoteViews(context.packageName,R.layout.collection_widget)
+            view.setTextViewText(R.id.collection_title,title)
+            view.setOnClickPendingIntent(R.id.collection_title,pending)
+            manager.updateAppWidget(id,view)
+        }
+    }
+    override fun onReceive(context:Context,intent:Intent){
+        if(intent.action=="dev.player.PIN_COLLECTION"){
+            val id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID)
+            if(id!=AppWidgetManager.INVALID_APPWIDGET_ID){
+                val config=JSONObject().put("kind",intent.getStringExtra("kind")).put("key",intent.getStringExtra("key")).put("title",intent.getStringExtra("title"))
+                (context.applicationContext as PlayerApp).lib.mapSet("widgetCollections",id.toString(),config)
+                onUpdate(context,AppWidgetManager.getInstance(context),intArrayOf(id))
+            }
+        }else super.onReceive(context,intent)
+    }
+}
+
+private fun collectionIntent(context:Context,kind:String,key:String)=Intent(
+    Intent.ACTION_VIEW,Uri.Builder().scheme("player").authority(kind).appendPath(key).build(),context,MainActivity::class.java
+)
+
+fun Ui.pinCollectionWidget(kind:String,key:String,title:String){
+    val manager=AppWidgetManager.getInstance(activity)
+    if(!manager.isRequestPinAppWidgetSupported){say("This launcher cannot pin widgets");return}
+    val response=Intent(activity,CollectionWidget::class.java).setAction("dev.player.PIN_COLLECTION")
+        .setData(collectionIntent(activity,kind,key).data).putExtra("kind",kind).putExtra("key",key).putExtra("title",title)
+    val callback=PendingIntent.getBroadcast(activity,0,response,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+    manager.requestPinAppWidget(ComponentName(activity,CollectionWidget::class.java),null,callback)
+}

@@ -129,6 +129,7 @@ data class Entry(
 
 class Library(val ctx: Context) {
     val audioScanRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+    val audioScanPaused=MutableStateFlow(false)
     val audioScanProgress = MutableStateFlow("")
     val scanSummary = MutableStateFlow("")
     private val database = SongDb(ctx)
@@ -138,6 +139,8 @@ class Library(val ctx: Context) {
     val progress = MutableStateFlow("")
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scanning = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val changedFolders=java.util.concurrent.ConcurrentHashMap<String,Long>()
+    private val fullScan=java.util.concurrent.atomic.AtomicBoolean(false)
     private val pending = java.util.concurrent.atomic.AtomicBoolean(false)
     private val initialized = CompletableDeferred<Unit>()
     val artDir = File(ctx.filesDir, "covers").apply { mkdirs() }
@@ -239,7 +242,8 @@ class Library(val ctx: Context) {
         scan()
     }
 
-    fun scan() {
+    fun scan(full:Boolean=false) {
+        if(full)fullScan.set(true)
         pending.set(true)
         if (!scanning.compareAndSet(false, true)) return
         scope.launch {
@@ -247,10 +251,11 @@ class Library(val ctx: Context) {
                 initialized.await()
                 while (pending.getAndSet(false)) {
                     val before = songs.value
+                    val rebuild=fullScan.getAndSet(false)
                     val errors = mutableListOf<String>()
                     config.value.arr("roots").strings().forEach { root ->
                         try {
-                            indexRoot(Uri.parse(root))
+                            indexRoot(Uri.parse(root),rebuild)
                         } catch (e: Exception) {
                             errors +=
                                 "Folder unavailable: " + Uri.decode(root.substringAfterLast('/'))
@@ -304,7 +309,7 @@ class Library(val ctx: Context) {
             }
     }
 
-    private fun indexRoot(tree: Uri) {
+    private fun indexRoot(tree: Uri, rebuild:Boolean) {
         val canonical = config.value.obj("aliases").optString(tree.toString(), tree.toString())
         val seen = hashSetOf<String>()
         val visited = hashSetOf<String>()
@@ -325,10 +330,12 @@ class Library(val ctx: Context) {
                 files
                     .filter { it.name.endsWith(".lrc", true) }
                     .associateBy { it.name.substringBeforeLast('.').lowercase() }
-            for (f in files) {
+            for (f in files.sortedByDescending { if(it.type==Docs.Document.MIME_TYPE_DIR) it.modified else 0L }) {
                 val path = prefix + f.name
                 if (f.type == Docs.Document.MIME_TYPE_DIR) {
-                    dirs.add(f.doc to "$path/")
+                    val priorityKey=tree.toString()+"|"+f.doc
+                    val prior=changedFolders.put(priorityKey,f.modified)
+                    if(!rebuild && prior!=f.modified)dirs.addFirst(f.doc to "$path/") else dirs.addLast(f.doc to "$path/")
                     continue
                 }
                 if (
@@ -364,7 +371,7 @@ class Library(val ctx: Context) {
                         ?.let { Docs.buildDocumentUriUsingTree(tree, it.doc).toString() }
                         .orEmpty()
                 val s =
-                    if (old != null && old.stamp == mark && old.uri == uri.toString()) {
+                    if (!rebuild && old != null && old.stamp == mark && old.uri == uri.toString()) {
                         old.copy(
                             available = true,
                             lrc = lrc,

@@ -39,7 +39,7 @@ jobs:
           script: ./gradlew connectedDebugAndroidTest || (adb logcat -d -s AndroidRuntime:E ExoPlayerImplInternal:E AudioTrack:E; exit 1)
 
       - name: Stage tested APK for release signing
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player offline tools'
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 1.6 collection and playback tools'
         run: |
           mkdir -p .release
           cp app/build/outputs/apk/standalone/app-standalone-unsigned.apk .release/Player-unsigned.apk

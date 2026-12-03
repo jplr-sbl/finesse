@@ -21,6 +21,9 @@ fun AudioPreferences(u: Ui) {
     }
     Toggle("Volume leveling",c.optBoolean("leveling")) { u.lib.set("leveling",it) }
     Toggle("Waveform visualizer",c.optBoolean("visualizer")) { u.lib.set("visualizer",it) }
+    Toggle("Whole-track seek waveform",c.optBoolean("seekWaveform",true)){u.lib.set("seekWaveform",it)}
+    Caps("Jump interval")
+    Pills(listOf("10","15","30","60"),c.optInt("jumpSeconds",15).toString()){u.lib.set("jumpSeconds",it.toInt())}
     Caps("Now Playing controls")
     val placements=listOf("Below artwork","Above artwork")
     Pills(placements,c.optString("controlPlacement",placements.first())) { u.lib.set("controlPlacement",it) }
@@ -30,6 +33,20 @@ fun AudioPreferences(u: Ui) {
 fun NowPlaying(u:Ui) {
     val song=u.current
     if(song==null || u.p==null){Hint("Play a song from your library to open Now Playing.");return}
+    if(androidx.compose.ui.platform.LocalConfiguration.current.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE){
+        var pane by remember{mutableStateOf("Queue")}
+        Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Box(Modifier.weight(1f)){NowPlayingArtwork(u)}
+            Column(Modifier.weight(1f)){
+                Pills(listOf("Queue","Lyrics"),pane){pane=it}
+                Box(Modifier.weight(1f)){
+                    if(pane=="Queue")QueueScreen(u)
+                    else Column(Modifier.verticalScroll(rememberScrollState())){LyricsContent(u,song)}
+                }
+            }
+        }
+        return
+    }
     val pages=listOf("Artwork","Lyrics","Queue")
     val pager=rememberPagerState { pages.size }
     val scope=rememberCoroutineScope()

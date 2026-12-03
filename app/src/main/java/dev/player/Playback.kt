@@ -33,6 +33,7 @@ fun Song.item() =
 
 class Playback : MediaSessionService() {
     val audio = PlayerAudio()
+    lateinit var outputProfiles:OutputProfiles
     private lateinit var crossfade: TrackCrossfade
     lateinit var player: ExoPlayer
     lateinit var session: MediaSession
@@ -80,9 +81,9 @@ class Playback : MediaSessionService() {
                     sleepAt = 0
                 }
                 val config=lib.config.value
-                audio.leveling=config.optBoolean("leveling")
+                audio.leveling=outputProfiles.effective("leveling")==true
                 audio.visualize=config.optBoolean("visualizer")
-                crossfade.update(config.optInt("crossfade",0)*1000L,!finishTrack && b<0L,audio.leveling)
+                crossfade.update(((outputProfiles.effective("crossfade") as? Number)?.toLong() ?: 0)*1000L,!finishTrack && b<0L,audio.leveling)
                 account()
                 if(heard>=30000)flush()
                 if (player.isPlaying && ++ticks % 20 == 0) savePosition()
@@ -97,11 +98,11 @@ class Playback : MediaSessionService() {
         eq =
             runCatching {
                     Equalizer(0, player.audioSessionId).apply {
-                        enabled = lib.config.value.optBoolean("eqEnabled")
-                        val preset = lib.config.value.optInt("eqPreset", -1)
+                        enabled = outputProfiles.effective("eqEnabled")==true
+                        val preset = (outputProfiles.effective("eqPreset") as? Number)?.toInt() ?: -1
                         if (preset in 0 until numberOfPresets) usePreset(preset.toShort())
                         else {
-                            val levels = lib.config.value.obj("bands")
+                            val levels = outputProfiles.effective("bands") as? JSONObject ?: JSONObject()
                             for (i in 0 until numberOfBands) if (levels.has("$i"))
                                 setBandLevel(
                                     i.toShort(),
@@ -146,6 +147,8 @@ class Playback : MediaSessionService() {
                     setHandleAudioBecomingNoisy(true)
                     setWakeMode(C.WAKE_MODE_LOCAL)
                 }
+        outputProfiles=OutputProfiles(this,lib){equalize()}
+        outputProfiles.start()
         val radio=SessionCommand("dev.player.START_RADIO",android.os.Bundle.EMPTY)
         val radioButton=CommandButton.Builder(CommandButton.ICON_RADIO)
             .setDisplayName("Start song radio").setSessionCommand(radio).build()
@@ -224,6 +227,7 @@ class Playback : MediaSessionService() {
                         measuredId=id
                         lib.recordListening(id,0,start=true,previous=lastId)
                         lib.played(id)
+                        lib.recordSession(id)
                     }
                 }
 
@@ -371,6 +375,7 @@ class Playback : MediaSessionService() {
         save()
         handler.removeCallbacksAndMessages(null)
         eq?.release()
+        outputProfiles.close()
         session.release()
         crossfade.reset()
         player.release()

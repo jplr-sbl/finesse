@@ -36,10 +36,13 @@ fun Home(u: Ui) {
         item {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Heading("Home",Modifier.weight(1f))
+                TextButton({u.homeEditor()}){Text("Edit")}
                 TextButton({u.listeningModes()}){Text(u.c.str("activeMode").ifBlank{"Modes"})}
             }
         }
-        item {
+        val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
+        for(shelf in shown) when(shelf){
+        "Quick shortcuts" -> item {
             val playlists = u.c.obj("lists")
             val pinned = u.c.arr("pinnedPlaylists").strings().filter{playlists.has(it)}.take(4).map { id ->
                 val list = playlists.obj(id)
@@ -66,23 +69,15 @@ fun Home(u: Ui) {
                 }
             }
         }
-        if(hero==null) item {
-            Button({u.pickFolder()}) { Text("Add folder") }
-        }
-        if (progress.isNotBlank()) item { Hint(progress) }
-        if(u.current!=null) item {
+        "Continue listening" -> if(u.current!=null) item {
             CompactShortcut(HomeShortcut("Continue listening",u.current,"play"){
                 if(u.p?.isPlaying!=true)u.pause()
                 u.nav(Page("Now playing"))
             },Modifier.fillMaxWidth())
         }
-        item { Column { MixHome(u) } }
-        if (local.isEmpty())
-            item {
-                Hint(
-                    "Choose the Music folder on your phone or SD card. Your songs and their covers will appear here."
-                )
-            }
+        "Made for you" -> item { Column { MixHome(u) } }
+        "Discovery tools" -> item { DiscoveryShelf(u) }
+        "Library shelves" -> {
         u.sections()
             .filter { it !in u.c.arr("hiddenSections").strings() }
             .forEach { section ->
@@ -104,7 +99,7 @@ fun Home(u: Ui) {
                                                 )
                                             },
                                             shape = Round,
-                                            color = Panel,
+                                            color = LocalPanel.current,
                                         ) {
                                             Line(j.str("label"), Modifier.padding(14.dp))
                                         }
@@ -154,12 +149,25 @@ fun Home(u: Ui) {
                     }
                 }
             }
+        }
+        }
+        if(hero==null) item {
+            Button({u.pickFolder()}) { Text("Add folder") }
+        }
+        if (progress.isNotBlank()) item { Hint(progress) }
+        if (local.isEmpty())
+            item {
+                Hint(
+                    "Choose the Music folder on your phone or SD card. Your songs and their covers will appear here."
+                )
+            }
+
     }
 }
 
 @Composable
 fun Shortcut(icon: String, label: String, count: Int, mod: Modifier, go: () -> Unit) {
-    Column(mod.clip(Round).background(Panel).clickable(onClick = go).padding(14.dp)) {
+    Column(mod.clip(Round).background(LocalPanel.current).clickable(onClick = go).padding(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Glyph(icon, null, Modifier.size(20.dp), LocalAccent.current)
             Caps(count.toString())
@@ -437,8 +445,10 @@ fun LibraryScreen(u: Ui) {
             item {
                 PlaylistCover(u,pl,Modifier.size(140.dp))
                 if(pl.has("rule"))Hint("Smart playlist · refreshes daily")
+                else TextButton({u.nav(Page("Bulk playlist",key=page.key))}){Text("Edit tracks")}
                 TextButton({ u.playlistMenu(page.key) }) { Text("Manage playlist") }
             }
+        if(sub && kind=="Albums" && visible.isNotEmpty())item{TextButton({u.albumArtwork(visible)}){Text("Album artwork")}}
         if(sub && kind in listOf("Artists","Album artists"))item { ArtistReleases(u,visible) }
         if (groups.isEmpty() && visible.isEmpty())
             item {
@@ -536,6 +546,8 @@ fun Ui.playlistMenu(id: String) {
     menu(list.str("name")) {
         if(list.has("rule"))Action("Edit smart rules",{smartPlaylist(id)})
         Action("Design playlist cover",{coverDesigner(id)})
+        Action("Add launcher shortcut",{pinLauncher("playlist",id,list.str("name"));dialog=null})
+        Action("Add playlist widget",{pinCollectionWidget("playlist",id,list.str("name"));dialog=null})
         Action("Move to folder",{playlistFolder(id)})
         val pinned=id in c.arr("pinnedPlaylists").strings()
         Action(if(pinned)"Unpin from Home" else "Pin to Home",{lib.toggle("pinnedPlaylists",id);dialog=null})
@@ -612,6 +624,7 @@ fun Playlists(u: Ui) {
     LazyColumn {
         item {
             Heading("Playlists")
+            TextButton({u.nav(Page("Playlist overlap"))}){Text("Playlist overlap")}
             Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}
             TextButton({u.smartPlaylist()}) { Text("New smart playlist") }
             Row {

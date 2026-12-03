@@ -25,7 +25,7 @@ fun Toggle(name: String, value: Boolean, set: (Boolean) -> Unit) {
 
 val appearanceKeys =
     listOf(
-        "theme",
+        "theme", "customColors", "homeOrder", "homeHidden", "miniLayout", "miniAction",
         "accent",
         "backdrop", "wallpaper", "backdropStrength",
         "corners",
@@ -58,6 +58,11 @@ fun Settings(u: Ui) {
             Action("Listening modes",{u.listeningModes()},c.str("activeMode"))
             Action("Library cleanup",{u.nav(Page("Library cleanup"))})
             AudioPreferences(u)
+            Action("Bluetooth profiles",{u.outputSettings()})
+            Action("Missing-folder recovery",{u.missingFolderTools()})
+            Action("Full library scan",{u.lib.scan(full=true)})
+            Action("Edit Home",{u.homeEditor()})
+            Action("Custom theme and mini-player",{u.themeEditor()})
             AudioDiscoverySettings(u)
             SwipeSettings(u)
             ScanReport(u)
@@ -331,33 +336,7 @@ fun Settings(u: Ui) {
                 "Export backup",
                 { u.export("Player-backup.zip") { out -> u.lib.exportBackup(out) } },
             )
-            Action(
-                "Restore backup",
-                {
-                    u.menu("Restore backup?") {
-                        Hint(
-                            "The backup will replace your Player settings and playlists. Reconnect your music folders afterward if prompted."
-                        )
-                        Action(
-                            "Choose backup",
-                            {
-                                u.dialog = null
-                                u.import(arrayOf("application/zip", "application/octet-stream")) {
-                                    uri ->
-                                    u.task {
-                                        withContext(Dispatchers.IO) {
-                                            u.activity.contentResolver.openInputStream(uri)!!.use {
-                                                u.lib.importBackup(it)
-                                            }
-                                        }
-                                        u.say("Backup restored")
-                                    }
-                                }
-                            },
-                        )
-                    }
-                },
-            )
+            Action("Preview or restore backup",{u.chooseBackup()})
         }
     }
 }

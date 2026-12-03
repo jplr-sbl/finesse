@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         enableEdgeToEdge()
+        shortcut=intent.data?.takeIf{it.scheme=="player"}
         connection =
             MediaController.Builder(
                     this,
@@ -45,10 +46,20 @@ class MainActivity : ComponentActivity() {
         setContent { App(this, (application as PlayerApp).lib) }
     }
 
+    var shortcut by mutableStateOf<Uri?>(null)
+        private set
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        shortcut=intent.data?.takeIf{it.scheme=="player"}
+    }
+
     override fun onResume() {
         super.onResume()
         (application as PlayerApp).lib.scan()
     }
+
+    fun consumeShortcut(){shortcut=null}
 
     override fun onDestroy() {
         MediaController.releaseFuture(connection)
@@ -357,13 +368,27 @@ fun App(activity: MainActivity, lib: Library) {
             reader.launch(types)
         }
     }
+    val shortcut=activity.shortcut
+    LaunchedEffect(shortcut,u.library.isNotEmpty(),u.service){
+        if(shortcut!=null && u.library.isNotEmpty() && u.p!=null){
+            when(shortcut.host){
+                "daily" -> { val songs=u.daily().map{it.song};u.playOrdered(songs);u.mixPage("Daily mix") }
+                "playlist" -> shortcut.lastPathSegment?.let{id->val list=u.c.obj("lists").obj(id);u.playOrdered(u.playlistTracks(list).filter{it.available});u.openGroup("Playlist",id,list.str("name"))}
+            }
+            activity.consumeShortcut()
+        }
+    }
     val c = cfg.value
     val theme = c.optString("theme", "Sleeve")
-    val accent = accents[c.optInt("accent", 0).coerceIn(accents.indices)]
-    val bg = if (theme == "OLED") Color.Black else Bg
+    val colors=c.obj("customColors")
+    val accent = parseThemeColor(colors.str("Buttons")) ?: accents[c.optInt("accent", 0).coerceIn(accents.indices)]
+    val bg = parseThemeColor(colors.str("Background")) ?: if (theme == "OLED") Color.Black else Bg
+    val panel=parseThemeColor(colors.str("Cards")) ?: Panel
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalAccent provides accent,
+        LocalPanel provides panel,
+        LocalProgress provides (parseThemeColor(colors.str("Progress")) ?: accent),
         LocalCorners provides c.optInt("corners", 12),
         LocalDensityMode provides c.optBoolean("compact", theme == "Studio"),
         LocalDensity provides
@@ -375,7 +400,7 @@ fun App(activity: MainActivity, lib: Library) {
                     primary = accent,
                     onPrimary = Ink,
                     background = bg,
-                    surface = Panel,
+                    surface = panel,
                     onSurface = Paper,
                     secondary = accent,
                 )
@@ -460,6 +485,7 @@ fun App(activity: MainActivity, lib: Library) {
                     if (u.selected.isNotEmpty())
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Line("${u.selected.size} selected", Modifier.weight(1f))
+                            if(u.selected.size==3)TextButton({u.mixSelected()}){Text("Mix")}
                             Tool(
                                 "lists",
                                 "Add selection to playlist",
@@ -487,6 +513,10 @@ fun App(activity: MainActivity, lib: Library) {
                             "Mix" -> MixScreen(u)
                             "Listening recap" -> Recap(u)
                             "Library cleanup" -> Cleanup(u)
+                            "Music Map" -> MusicMap(u)
+                            "Listen Again" -> ListenAgain(u)
+                            "Playlist overlap" -> PlaylistOverlap(u)
+                            "Bulk playlist" -> BulkPlaylist(u,u.page.key)
                             "Settings" -> Settings(u)
                             "Album online" -> OnlineAlbum(u)
                         }
@@ -520,27 +550,32 @@ fun App(activity: MainActivity, lib: Library) {
 fun Mini(u: Ui) {
     val s = u.current ?: return
     val tick = u.ticker
+    val expanded=u.c.str("miniLayout")=="Expanded"
     val bitmap = coverBitmap(s.art, 48)
     val tint = remember(bitmap) { bitmap?.let { Color(it.getPixel(it.width/2,it.height/2)).copy(alpha=.27f) } ?: Color.Transparent }
     val player = u.p
     val fraction = ((player?.currentPosition ?: 0L).toFloat() / (player?.duration ?: 1L).coerceAtLeast(1L)).coerceIn(0f,1f)
-    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).clip(RoundedCornerShape(10.dp)).background(Panel).background(tint)){
+    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).clip(RoundedCornerShape(10.dp)).background(LocalPanel.current).background(tint)){
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }
             .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(s, Modifier.size(43.dp))
+        Cover(s, Modifier.size(if(expanded)54.dp else 40.dp))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Line(s.title, bold = true)
             Line(s.artist.ifBlank { "Unknown artist" }, color = Muted)
         }
         Tool(if (u.p?.isPlaying == true) "pause" else "play", "Play or pause", { u.pause() })
-        Tool("next", "Next track", { u.p?.seekToNextMediaItem() })
+        if(expanded)when(u.c.optString("miniAction","Queue")){
+            "Favorite" -> Tool("heart","Toggle favorite",{u.lib.toggle("favorites",s.id)})
+            "Queue" -> Tool("queue","Open queue",{u.nav(Page("Queue"))})
+            else -> Tool("next","Next track",{u.p?.seekToNextMediaItem()})
+        }else Tool("next","Next track",{u.p?.seekToNextMediaItem()})
     }
     Box(Modifier.fillMaxWidth().height(2.dp).background(Paper.copy(alpha=.16f))){
-        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(LocalAccent.current))
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(LocalProgress.current))
     }
     }
 }

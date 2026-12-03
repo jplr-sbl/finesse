@@ -34,7 +34,7 @@ fun Backdrop(u: Ui, modifier: Modifier) {
         }
         else -> listOf(Color(0xff298891),Color(0xff805eb4))
     }
-    Box(modifier.background(if(c.str("theme")=="OLED")Color.Black else Bg)){
+    Box(modifier.background(parseThemeColor(c.obj("customColors").str("Background")) ?: if(c.str("theme")=="OLED")Color.Black else Bg)){
         if(mode=="Photo" && bitmap!=null) Image(bitmap.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,alpha=.65f*strength)
         else if(mode!="Solid") Canvas(Modifier.fillMaxSize()){
             listOf(androidx.compose.ui.geometry.Offset(0f,size.height*.1f),androidx.compose.ui.geometry.Offset(size.width,size.height*.6f)).forEachIndexed { i,center->
@@ -67,7 +67,7 @@ fun BackgroundSettings(u:Ui){
 
 @Composable
 fun MixTile(title:String,subtitle:String,tracks:List<Song>,open:()->Unit){
-    Column(Modifier.width(146.dp).clip(Round).background(Panel).clickable(onClick=open)){
+    Column(Modifier.width(146.dp).clip(Round).background(LocalPanel.current).clickable(onClick=open)){
         val covers=tracks.distinctBy{it.art.ifEmpty{it.albumKey}}.take(4)
         Box(Modifier.fillMaxWidth().height(126.dp)){
             if(covers.size==4)Column{covers.chunked(2).forEach{pair->Row(Modifier.weight(1f)){pair.forEach{Cover(it,Modifier.weight(1f).fillMaxHeight(),180,0)}}}}

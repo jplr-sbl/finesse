@@ -98,11 +98,12 @@ fun NowPlayingArtwork(u: Ui) {
             )
         }
         Column {
-            Slider(
-                drag ?: (position.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f),
-                { drag = it },
+            SeekWithWaveform(
+                s,drag ?: (position.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f),
                 enabled = duration > 0,
-                onValueChangeFinished = {
+                wave=u.c.optBoolean("seekWaveform",true),
+                change={ drag = it },
+                finish = {
                     drag?.let { player.seekTo((it * duration).toLong()) }
                     drag = null
                 },
@@ -162,6 +163,12 @@ fun NowPlayingArtwork(u: Ui) {
                 }
             }
             Tool("more", "Track options", { u.songMenu(s) })
+        }
+        Row {
+            val jump=u.c.optInt("jumpSeconds",15)
+            TextButton({u.jump(-jump)}){Text("−${jump}s")}
+            TextButton({u.jump(jump)}){Text("+${jump}s")}
+            TextButton({u.bookmarks(s)}){Text("Bookmarks")}
         }
         if(controlsFirst) artwork()
         Spacer(Modifier.height(10.dp))
@@ -324,6 +331,7 @@ fun QueueScreen(u: Ui) {
     LazyColumn {
         item {
             Heading("Up next")
+            TextButton({u.savedQueues()}){Text("Saved queues")}
             u.service?.let{svc-> Toggle("Allow autoplay this session",svc.sessionAutoplay){svc.sessionAutoplay=it}}
             if(u.p?.mediaItemCount==1) Hint("Add songs or let autoplay continue when this track ends.")
             Caps("$count tracks")

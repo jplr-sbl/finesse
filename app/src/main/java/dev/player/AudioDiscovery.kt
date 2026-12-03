@@ -102,6 +102,8 @@ fun Ui.audioScan() {
                     batch.clear()
                 }
                 for((index,song) in targets.withIndex()) {
+                    if(lib.audioScanPaused.value && batch.isNotEmpty())persist()
+                    while(lib.audioScanPaused.value){lib.audioScanProgress.value="Paused · $index/${targets.size}";delay(250)}
                     val p=runCatching { measure(lib.ctx,song) }.getOrNull()
                     batch[song.id]=JSONObject().put("stamp",song.stamp).put("bpm",p?.bpm ?: 0).put("energy",p?.energy ?: 0.0)
                     if(batch.size>=16)persist()
@@ -118,6 +120,8 @@ fun Ui.audioScan() {
 @Composable
 fun AudioDiscoverySettings(u:Ui){
     val progress by u.lib.audioScanProgress.collectAsState()
+    val paused by u.lib.audioScanPaused.collectAsState()
     Action("Analyze sound for offline mixes",{u.audioScan()},"Estimates tempo and energy from the first 15 seconds")
     if(progress.isNotBlank()) Hint(progress)
+    if(u.lib.audioScanRunning.get())Action(if(paused)"Resume audio analysis" else "Pause audio analysis",{u.lib.audioScanPaused.value=!paused})
 }

@@ -114,7 +114,13 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
     val daily=remember(songs,u.c,LocalDate.now()){u.daily()}
     LaunchedEffect(daily){val day=LocalDate.now().toString()
         if(daily.isNotEmpty() && u.c.obj("daily").str("day")!=day)u.lib.set("daily",JSONObject().put("day",day).put("rows",JSONArray(daily.map{JSONObject().put("id",it.song.id).put("why",it.reason)})))}
-    Heading("Made for you")
+    Row {
+        Heading("Made for you",Modifier.weight(1f))
+        TextButton({u.menu("Daily Mix on your home screen"){
+            Action("Add launcher shortcut",{u.pinLauncher("daily","mix","Daily Mix");u.dialog=null})
+            Action("Add widget",{u.pinCollectionWidget("daily","mix","Daily Mix");u.dialog=null})
+        }}){Text("Pin Daily Mix")}
+    }
     val seed=u.current?.takeIf{!it.online}?:daily.firstOrNull()?.song?:songs.first()
     val byArtist=songs.filter{it.artist.isNotBlank()}.groupBy{it.artist}.entries
         .sortedByDescending{(_,items)->items.sumOf{u.c.obj("history").obj(it.id).optInt("count")}*4+items.size}
