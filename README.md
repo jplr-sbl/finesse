@@ -69,3 +69,11 @@ The 1.4 APK installs alongside earlier builds. Export and restore a Player backu
 Analyze local audio from Settings → Listening to populate High Energy, Late Night and Deep Cuts. The analysis estimates tempo and energy from a short sample and runs on the phone. Playlists support folders and Home pinning. Customize song swipes under Listening. The SD-card scan report suggests likely moves for review. The recap can be shared as a PNG. Android media controls offer Song Radio where the system displays the custom action.
 
 Install 1.5 alongside earlier versions and migrate via a Player backup. Keep the release application ID and private signing identity for future updates. CI builds and tests the unsigned standalone APK. Sign it privately before replacing the public download.
+
+## Player 1.6
+
+Music Map and Listen Again are on Home. Long-press to select exactly three songs, then tap Mix. Search offers filters and saved searches. The Playlists tab has an overlap view, and the playlist and album screens have bulk editing and artwork tools.
+
+Settings includes Home editing, theme colors, mini-player options, Bluetooth profiles, waveform and jump controls, and missing-folder recovery. Bluetooth profiles apply when Android reports one connected Bluetooth media output. Audio analysis can be paused between tracks. Now Playing has a two-pane landscape layout. Daily Mix and individual playlists can be pinned to compatible launchers as shortcuts or widgets. Backup preview supports selective merges and full restore.
+
+Install the signed Player 1.6 APK over 1.5. Both use the same release application ID and signing certificate.

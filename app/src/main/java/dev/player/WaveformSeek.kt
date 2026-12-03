@@ -63,7 +63,7 @@ fun readSeekPeaks(context:Context,song:Song,running:()->Boolean):FloatArray {
 }
 
 @Composable
-fun SeekWithWaveform(song:Song,value:Float,enabled:Boolean,wave:Boolean,change:(Float)->Unit,finish:()->Unit){
+fun SeekWithWaveform(song:Song,fraction:Float,enabled:Boolean,wave:Boolean,change:(Float)->Unit,finish:()->Unit){
     val ctx=LocalContext.current
     val points by produceState(FloatArray(0),song.id,song.stamp,wave){
         value=FloatArray(0)
@@ -77,8 +77,8 @@ fun SeekWithWaveform(song:Song,value:Float,enabled:Boolean,wave:Boolean,change:(
         points.forEachIndexed { i,v ->
             val x=(i+.5f)*step
             val h=size.height*v.coerceIn(.07f,1f)/2
-            drawLine(if(i.toFloat()/points.size<=value)filled else Muted.copy(alpha=.65f),Offset(x,size.height/2-h),Offset(x,size.height/2+h),strokeWidth=(step*.55f).coerceAtLeast(1f))
+            drawLine(if(i.toFloat()/points.size<=fraction)filled else Muted.copy(alpha=.65f),Offset(x,size.height/2-h),Offset(x,size.height/2+h),strokeWidth=(step*.55f).coerceAtLeast(1f))
         }
     }
-    Slider(value,change,enabled=enabled,onValueChangeFinished=finish)
+    Slider(fraction,change,enabled=enabled,onValueChangeFinished=finish)
 }
