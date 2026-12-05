@@ -569,11 +569,10 @@ fun Mini(u: Ui) {
     val s = u.current ?: return
     val tick = u.ticker
     val expanded=u.c.str("miniLayout")=="Expanded"
-    val bitmap = coverBitmap(s.art, 48)
-    val tint = remember(bitmap) { bitmap?.let { Color(it.getPixel(it.width/2,it.height/2)).copy(alpha=.27f) } ?: Color.Transparent }
+    val tint = sleeveColor(s,LocalAccent.current).copy(alpha=.70f)
     val player = u.p
     val fraction = ((player?.currentPosition ?: 0L).toFloat() / (player?.duration ?: 1L).coerceAtLeast(1L)).coerceIn(0f,1f)
-    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).clip(RoundedCornerShape(10.dp)).background(LocalPanel.current).background(tint)){
+    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).clip(RoundedCornerShape(10.dp)).background(LocalPanel.current).background(Brush.horizontalGradient(listOf(tint,tint.copy(alpha=.18f))))){
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }

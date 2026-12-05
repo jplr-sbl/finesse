@@ -270,10 +270,16 @@ class Playback : MediaSessionService() {
                         if(!finishTrack && (radioSeed!=null || sessionAutoplay && lib.config.value.optBoolean("autoplay",true)) && player.playWhenReady){
                             val seed=lib.songs.value[radioSeed ?: player.currentMediaItem?.mediaId]
                             val used=(0 until player.mediaItemCount).map{player.getMediaItemAt(it).mediaId}.toSet()
-                            val extra=picks(lib.songs.value.values.filter{it.id !in used},lib.config.value,seed,"autoplay",if(radioSeed!=null)lib.config.value.optInt("radioVariety",45) else 45,System.currentTimeMillis(),12)
+                            val pool=lib.songs.value.values.filter{it.id !in used}
+                            val cfg=lib.config.value
+                            val extra=if(radioSeed!=null && seed!=null){
+                                val spacing=cfg.optInt("radioSpacing",2).coerceIn(1,4)
+                                val recent=(maxOf(0,player.mediaItemCount-spacing) until player.mediaItemCount).map{player.getMediaItemAt(it).mediaMetadata.artist.toString()}
+                                radioTracks(pool,cfg,seed,cfg.optInt("radioVariety",45),spacing,recent)
+                            }else picks(pool,cfg,seed,"autoplay",45,System.currentTimeMillis(),12).map{it.song}
                             if(extra.isNotEmpty()){
                                 val at=player.mediaItemCount
-                                player.addMediaItems(extra.map{it.song.item()});player.seekTo(at,0);player.prepare();player.play()
+                                player.addMediaItems(extra.map{it.item()});player.seekTo(at,0);player.prepare();player.play()
                             }
                         }
                         finishTrack = false

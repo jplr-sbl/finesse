@@ -43,7 +43,9 @@ val accents =
 val LocalAccent = staticCompositionLocalOf { Peach }
 val LocalCorners = staticCompositionLocalOf { 12 }
 val LocalDensityMode = staticCompositionLocalOf { false }
-private val images = LruCache<String, Bitmap>(48)
+private val images = object:LruCache<String,Bitmap>(12*1024*1024){
+    override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
+}
 
 @Composable
 fun coverBitmap(source: String, size: Int): Bitmap? {
@@ -80,6 +82,23 @@ fun coverBitmap(source: String, size: Int): Bitmap? {
                 }
         }
     return state
+}
+
+@Composable
+fun sleeveColor(song:Song?,fallback:Color):Color {
+    val bitmap=coverBitmap(song?.art.orEmpty(),48)
+    return remember(bitmap,fallback){
+        val image=bitmap ?: return@remember fallback
+        var best=fallback
+        var score=0f
+        for(x in 1..5)for(y in 1..5){
+            val color=Color(image.getPixel((image.width-1)*x/6,(image.height-1)*y/6))
+            val saturation=maxOf(color.red,color.green,color.blue)-minOf(color.red,color.green,color.blue)
+            val weight=saturation*(1f-kotlin.math.abs(color.luminance()-.35f))
+            if(weight>score){best=color;score=weight}
+        }
+        lerp(best,Color.Black,.40f)
+    }
 }
 
 @Composable

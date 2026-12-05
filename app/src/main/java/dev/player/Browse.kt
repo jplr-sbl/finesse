@@ -40,10 +40,10 @@ fun Home(u: Ui) {
                 TextButton({u.listeningModes()}){Text(u.c.str("activeMode").ifBlank{"Modes"})}
             }
         }
-        item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
-        item { Column { WeeklyShelf(u) } }
         val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
         for(shelf in shown) when(shelf){
+                "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
+        "Weekly rewind" -> item { Column { WeeklyShelf(u) } }
         "Quick shortcuts" -> item {
             val playlists = u.c.obj("lists")
             val pinned = u.c.arr("pinnedPlaylists").strings().filter{playlists.has(it)}.take(4).map { id ->
@@ -455,8 +455,17 @@ fun LibraryScreen(u: Ui) {
             }
         if(sub && kind=="Albums" && visible.isNotEmpty())item{
             val album=visible.sortedWith(compareBy({it.disc},{it.track},{it.title}))
-            RecordBanner(album.first(),label,"${album.first().albumArtist.ifBlank{album.first().artist}} · ${album.size} tracks · ${stamp(album.sumOf{it.duration})}",Color(0xff354964)){u.playOrdered(album.filter{it.available})}
+            val featured=album.firstOrNull{it.art.isNotEmpty()} ?: album.first()
+            val tint=sleeveColor(featured,Color(0xff354964))
+            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(tint,Color.Transparent)),Round).padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                Cover(featured,Modifier.widthIn(max=360.dp).fillMaxWidth().aspectRatio(1f),720,6)
+                Spacer(Modifier.height(12.dp))
+                Line(featured.albumArtist.ifBlank{featured.artist},bold=true)
+                Text("${album.size} tracks · ${stamp(album.sumOf{it.duration})}",color=Muted)
+                Button({u.playOrdered(album.filter{it.available})},enabled=album.any{it.available}){Text("Play album")}
+            }
             TextButton({u.albumArtwork(visible)}){Text("Album artwork")}}
+        if(sub && kind in listOf("Albums","Artists","Album artists"))visible.firstOrNull{it.available}?.let{seed->item{TextButton({u.radioDesk(seed)}){Text("Start library radio")}}}
         if(sub && kind in listOf("Artists","Album artists"))item { ArtistReleases(u,visible) }
         if (groups.isEmpty() && visible.isEmpty())
             item {

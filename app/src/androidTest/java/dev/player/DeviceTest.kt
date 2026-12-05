@@ -29,6 +29,17 @@ class DeviceTest {
     }
 
     @Test
+    fun stationHonorsArtistSpacingAndLocalAvailability(){
+        val seed=Song("seed","Seed","A")
+        val pool=(0..59).map{Song("t$it","Track $it",('A'+it%6).toString())}
+        val station=radioTracks(pool+seed+seed.copy(id="missing",available=false)+seed.copy(id="remote",online=true),org.json.JSONObject(),seed,70,3,listOf(seed.artist))
+        Assert.assertEquals(35,station.size)
+        Assert.assertEquals(35,station.distinctBy{it.id}.size)
+        Assert.assertTrue(station.all{it.available && !it.online && it.id!=seed.id})
+        Assert.assertTrue((listOf(seed)+station).take(16).windowed(4).all{row->row.distinctBy{it.artist}.size==4})
+    }
+
+    @Test
     fun recommendationsRespectFeedbackAndSpaceArtists() {
         val songs=(1..1200).map { i->Song("id$i","Track $i","Artist ${i%8}",genre="Rock",uri="file:///$i") }
         val config=org.json.JSONObject()

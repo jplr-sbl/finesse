@@ -73,12 +73,16 @@ fun BackgroundSettings(u:Ui){
 
 @Composable
 fun MixTile(title:String,subtitle:String,tracks:List<Song>,open:()->Unit){
-    Column(Modifier.width(146.dp).clip(Round).background(LocalPanel.current).clickable(onClick=open)){
-        val covers=tracks.distinctBy{it.art.ifEmpty{it.albumKey}}.take(4)
-        Box(Modifier.fillMaxWidth().height(126.dp)){
-            if(covers.size==4)Column{covers.chunked(2).forEach{pair->Row(Modifier.weight(1f)){pair.forEach{Cover(it,Modifier.weight(1f).fillMaxHeight(),180,0)}}}}
-            else Cover(covers.firstOrNull(),Modifier.fillMaxSize(),280,0)
+    val colors=listOf(Color(0xff993e4b),Color(0xff88512d),Color(0xff355b62),Color(0xff654987),Color(0xff34548a))
+    val color=colors[Math.floorMod(title.hashCode(),colors.size)]
+    val covers=tracks.distinctBy{it.art.ifEmpty{it.albumKey}}.take(4)
+    Column(Modifier.width(154.dp).clickable(onClick=open)){
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(color)){
+            if(covers.size==4)Column{covers.chunked(2).forEach{pair->Row(Modifier.weight(1f)){pair.forEach{Cover(it,Modifier.weight(1f).fillMaxHeight(),200,0)}}}}
+            else Cover(covers.firstOrNull(),Modifier.fillMaxSize(),320,0)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,color.copy(alpha=.18f),color))))
+            Text(title,Modifier.align(Alignment.BottomStart).padding(10.dp),color=Color.White,fontSize=21.sp,lineHeight=22.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Black,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Column(Modifier.padding(10.dp)){Line(title,bold=true);Line(subtitle,color=Muted)}
+        Line(subtitle,Modifier.padding(top=7.dp),color=Muted)
     }
 }

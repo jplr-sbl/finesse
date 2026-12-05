@@ -15,9 +15,10 @@ import org.json.JSONObject
 
 @Composable
 fun RecordBanner(song:Song?, title:String, subtitle:String, tint:Color, open:()->Unit) {
-    Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(12.dp)).background(tint).clickable(onClick=open)){
+    val ink=sleeveColor(song,tint)
+    Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(12.dp)).background(ink).clickable(onClick=open)){
         Box(Modifier.align(Alignment.CenterEnd).size(164.dp)){Cover(song,Modifier.fillMaxSize(),420,0)}
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(tint,tint.copy(alpha=.94f),Color.Transparent))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(ink,ink.copy(alpha=.94f),Color.Transparent))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.68f).padding(18.dp)){
             Text(title,color=Color.White,fontSize=30.sp,lineHeight=31.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp)
             Spacer(Modifier.height(7.dp))
@@ -41,13 +42,18 @@ fun MixDesk(u:Ui){
         val history=u.c.obj("history")
         val eligible=pool.filter{(selected.isEmpty() || it.artist in selected) && (!exclude || history.obj(it.id).optLong("at")<System.currentTimeMillis()-604800000L)}
         val locked=tracks.withIndex().filter{it.value.id in locks && it.value in eligible}.associate{it.index to it.value}
-        val ranked=picks(eligible.filter{it.id !in locked.values.map(Song::id)},u.c,null,"builder",rare,System.nanoTime(),eligible.size).map{it.song}.iterator()
+        val lockedIds=locked.values.map{it.id}.toSet()
+        val ranked=picks(eligible.filter{it.id !in lockedIds},u.c,null,"builder",rare,System.nanoTime(),eligible.size).map{it.song}.iterator()
         val next=mutableListOf<Song>()
         var remaining=minutes*60000L-locked.values.sumOf{it.duration}
         for(i in eligible.indices){
             locked[i]?.let{next.add(it)} ?: run{
                 while(ranked.hasNext()){val song=ranked.next();if(song.duration<=remaining){next.add(song);remaining-=song.duration;break}}
             }
+        }
+        if(locked.any{(index,song)->next.getOrNull(index)?.id!=song.id}){
+            u.say("Unlock a track to fit these settings and change its position")
+            return
         }
         tracks=next
         locks.retainAll(tracks.map{it.id}.toSet())
@@ -79,12 +85,15 @@ fun MixDesk(u:Ui){
 fun Ui.radioDesk(seed:Song){
     menu("Library Radio"){
         var variety by remember{mutableIntStateOf(c.optInt("radioVariety",45))}
+        var spacing by remember{mutableIntStateOf(c.optInt("radioSpacing",2))}
         Caps(seed.artist.ifBlank{seed.title})
+        Caps("Tracks between repeat artists")
+        Pills(listOf("1","2","3","4"),spacing.toString()){spacing=it.toInt()}
         Slider(variety.toFloat(),{variety=it.toInt()},valueRange=0f..100f)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Familiar");Text("Adventurous")}
         Button({
-            lib.set("radioVariety",variety)
-            val tracks=picks(library,c,seed,"radio",variety,System.nanoTime()).map{it.song}
+            lib.edit{it.put("radioVariety",variety).put("radioSpacing",spacing)}
+            val tracks=radioTracks(library,c,seed,variety,spacing,listOf(seed.artist))
             playOrdered(listOf(seed)+tracks)
             service?.radioSeed=seed.id
             dialog=null
@@ -103,4 +112,18 @@ fun WeeklyShelf(u:Ui){
     RecordBanner(tracks.first(),"Weekly rewind","${tracks.size} tracks · Play this week",Color(0xff633569)){u.playOrdered(tracks)}
     album?.firstOrNull()?.let{s->Action(s.album,{u.openGroup("Albums",s.albumKey,s.album)},"Most-played album")}
     rediscovery?.let{s->Action(s.title,{u.play(listOf(s),s)},"Rediscovered this week")}
+}
+
+fun radioTracks(pool:List<Song>, config:JSONObject, seed:Song, variety:Int, spacing:Int, previous:List<String>):List<Song>{
+    val ranked=picks(pool,config,seed,"radio",variety,System.nanoTime(),80).map{it.song}.toMutableList()
+    val recent=previous.takeLast(spacing).toMutableList()
+    return buildList{
+        while(ranked.isNotEmpty() && size<35){
+            val index=ranked.indexOfFirst{it.artist !in recent}.coerceAtLeast(0)
+            val song=ranked.removeAt(index)
+            add(song)
+            recent.add(song.artist)
+            if(recent.size>spacing)recent.removeAt(0)
+        }
+    }
 }
