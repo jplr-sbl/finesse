@@ -26,6 +26,15 @@ fun Library.recordListening(id:String, millis:Long, start:Boolean=false, skip:Bo
         if(start) {
             row.put("starts",row.optInt("starts")+1)
             val last=c.obj("history").obj(id).optLong("at")
+            val week=LocalDate.now().with(java.time.DayOfWeek.MONDAY).toString()
+            val weeks=c.obj("weekly")
+            val entries=weeks.obj(week)
+            val entry=entries.obj(id)
+            entry.put("plays",entry.optInt("plays")+1)
+            if(last>0)entry.put("gap",maxOf(entry.optLong("gap"),now-last))
+            entries.put(id,entry);weeks.put(week,entries)
+            weeks.keys().asSequence().toList().sortedDescending().drop(8).forEach{weeks.remove(it)}
+            c.put("weekly",weeks)
             if(last>0) row.put("gap",maxOf(row.optLong("gap"),now-last))
             val artists=c.obj("pairs")
             val from=songs.value[previous]?.artist.orEmpty()

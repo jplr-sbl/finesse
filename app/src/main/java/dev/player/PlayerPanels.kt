@@ -14,12 +14,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun AudioPreferences(u: Ui) {
     val c=u.c
+    Toggle("Gapless album playback",c.optBoolean("gaplessAlbums",true)){u.lib.set("gaplessAlbums",it)}
     Caps("Crossfade between local tracks")
     val durations=listOf("Off","2 sec","4 sec","6 sec","8 sec")
     Pills(durations,durations.firstOrNull{(it.substringBefore(' ').toIntOrNull() ?: 0)==c.optInt("crossfade")} ?: "Off") {
         u.lib.set("crossfade",it.substringBefore(' ').toIntOrNull() ?: 0)
     }
     Toggle("Volume leveling",c.optBoolean("leveling")) { u.lib.set("leveling",it) }
+    if(c.optBoolean("leveling"))Pills(listOf("Track gain","Album gain"),c.optString("gainMode","Track gain")){u.lib.set("gainMode",it);u.service?.let{svc->svc.audio.taggedGain=replayGain(svc.player.currentTracks,it=="Album gain")}}
     Toggle("Waveform visualizer",c.optBoolean("visualizer")) { u.lib.set("visualizer",it) }
     Toggle("Whole-track seek waveform",c.optBoolean("seekWaveform",true)){u.lib.set("seekWaveform",it)}
     Caps("Jump interval")

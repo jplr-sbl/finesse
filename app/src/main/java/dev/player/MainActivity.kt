@@ -33,9 +33,19 @@ class MainActivity : ComponentActivity() {
     private lateinit var connection:
         com.google.common.util.concurrent.ListenableFuture<MediaController>
 
+    private val mediaChanges=object:BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:Intent){(application as PlayerApp).lib.scan()}
+    }
+
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         enableEdgeToEdge()
+        registerReceiver(mediaChanges,IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED)
+            addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+            addAction(Intent.ACTION_MEDIA_REMOVED)
+            addDataScheme("file")
+        })
         shortcut=intent.data?.takeIf{it.scheme=="player"}
         connection =
             MediaController.Builder(
@@ -62,6 +72,7 @@ class MainActivity : ComponentActivity() {
     fun consumeShortcut(){shortcut=null}
 
     override fun onDestroy() {
+        unregisterReceiver(mediaChanges)
         MediaController.releaseFuture(connection)
         super.onDestroy()
     }
@@ -191,6 +202,7 @@ class Ui(
         val tracks = list.filter { it.available && it.uri.isNotBlank() }
         val i = tracks.indexOfFirst { it.id == start.id }
         if (i < 0) return
+        service?.radioSeed=null
         player.setMediaItems(tracks.map { it.item() }, i, 0L)
         player.prepare()
         player.play()
@@ -217,7 +229,12 @@ class Ui(
             )
         else player.addMediaItems(items)
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
-        say("Queued ${items.size}")
+        val message = if(next) "Up next · " else "Added to queue · "
+        say(message + (items.singleOrNull()?.mediaMetadata?.title ?: "${items.size} tracks"),"Undo") {
+            for(i in player.mediaItemCount-1 downTo 0){
+                if(items.any{it === player.getMediaItemAt(i)})player.removeMediaItem(i)
+            }
+        }
         dialog = null
     }
 
@@ -503,6 +520,7 @@ fun App(activity: MainActivity, lib: Library) {
                         }
                     holder.SaveableStateProvider(u.page.toString()) {
                         when (u.page.name) {
+                            "Mix Builder" -> MixDesk(u)
                             "Home" -> Home(u)
                             "Library",
                             "Collection" -> LibraryScreen(u)

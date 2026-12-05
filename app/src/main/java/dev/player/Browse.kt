@@ -40,6 +40,8 @@ fun Home(u: Ui) {
                 TextButton({u.listeningModes()}){Text(u.c.str("activeMode").ifBlank{"Modes"})}
             }
         }
+        item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
+        item { Column { WeeklyShelf(u) } }
         val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
         for(shelf in shown) when(shelf){
         "Quick shortcuts" -> item {
@@ -230,7 +232,9 @@ fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", onTap: (()
 
 fun Ui.songMenu(s: Song) {
     menu(s.title) {
+        if(!s.online && s.available)Action("Library Radio", { radioDesk(s) })
         Action("Start radio", { mixPage("Song radio",s.id) })
+        if(s.album.isNotBlank())Action("Play full album", {dialog=null;playOrdered(library.filter{it.available && it.albumKey==s.albumKey}.sortedWith(compareBy({it.disc},{it.track},{it.title})))})
         Action("Play next", { queue(listOf(s), true) })
         Action("Add to queue", { queue(listOf(s)) })
         Action(
@@ -400,7 +404,8 @@ fun LibraryScreen(u: Ui) {
             kind == "Playlist" -> u.playlistTracks(pl)
             groupMode || (folder && !sub) -> emptyList()
             folder -> u.ordered(folderSongs.filter { it.folder == prefix }, "Songs")
-            sub && kind in listOf("Albums", "Artists", "Album artists", "Genres") ->
+            sub && kind=="Albums" -> local.filter{it.albumKey==page.key}.sortedWith(compareBy({it.disc},{it.track},{it.title}))
+            sub && kind in listOf("Artists", "Album artists", "Genres") ->
                 u.ordered(local.filter { groupKey(it, kind) == page.key }, kind)
             else -> u.ordered(local, kind)
         }
@@ -448,7 +453,10 @@ fun LibraryScreen(u: Ui) {
                 else TextButton({u.nav(Page("Bulk playlist",key=page.key))}){Text("Edit tracks")}
                 TextButton({ u.playlistMenu(page.key) }) { Text("Manage playlist") }
             }
-        if(sub && kind=="Albums" && visible.isNotEmpty())item{TextButton({u.albumArtwork(visible)}){Text("Album artwork")}}
+        if(sub && kind=="Albums" && visible.isNotEmpty())item{
+            val album=visible.sortedWith(compareBy({it.disc},{it.track},{it.title}))
+            RecordBanner(album.first(),label,"${album.first().albumArtist.ifBlank{album.first().artist}} · ${album.size} tracks · ${stamp(album.sumOf{it.duration})}",Color(0xff354964)){u.playOrdered(album.filter{it.available})}
+            TextButton({u.albumArtwork(visible)}){Text("Album artwork")}}
         if(sub && kind in listOf("Artists","Album artists"))item { ArtistReleases(u,visible) }
         if (groups.isEmpty() && visible.isEmpty())
             item {
@@ -516,7 +524,7 @@ fun LibraryScreen(u: Ui) {
                 }
             }
         itemsIndexed(visible) { i, s ->
-            SongRow(u, s, visible)
+            SongRow(u, s, visible, if(sub && kind=="Albums") "Disc ${s.disc.coerceAtLeast(1)} · Track ${s.track} · ${s.artist}" else "")
             if (kind == "Playlist" && !pl.has("rule"))
                 Row {
                     TextButton({ if (i > 0) u.moveList(page.key, i, i - 1) }, enabled = i > 0) {

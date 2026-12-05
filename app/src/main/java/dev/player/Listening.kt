@@ -199,12 +199,15 @@ fun LyricsContent(u: Ui,s: Song) {
         )
     else {
         val at = u.p?.currentPosition ?: 0
-        val active = lines.indexOfLast { it.at <= at }
+        val offset=u.c.obj("lyricOffsets").optInt(s.id)
+        fun shift(delta:Int){u.lib.edit{cfg->cfg.put("lyricOffsets",cfg.obj("lyricOffsets").put(s.id,(offset+delta).coerceIn(-10000,10000)))}}
+        Row(verticalAlignment=Alignment.CenterVertically){TextButton({shift(-250)}){Text("Earlier")};Text("${offset} ms");TextButton({shift(250)}){Text("Later")}}
+        val active = lines.indexOfLast { it.at+offset <= at }
         lines.forEachIndexed { i, line ->
             Text(
                 line.words.ifBlank { "♪" },
                 Modifier.fillMaxWidth()
-                    .clickable { u.p?.seekTo(line.at) }
+                    .clickable { u.p?.seekTo((line.at+offset).coerceAtLeast(0L)) }
                     .padding(vertical = 6.dp),
                 color = if (i == active) LocalAccent.current else Muted,
                 fontSize = if (i == active) 19.sp else 16.sp,

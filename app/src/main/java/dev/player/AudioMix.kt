@@ -20,6 +20,7 @@ class PlayerAudio : BaseAudioProcessor() {
     @Volatile var visualize = false
     @Volatile var waveform = FloatArray(32)
         private set
+    @Volatile var taggedGain: Double? = null
     private var gain = 1.0
     private var meanSquare = 0.0
 
@@ -56,7 +57,7 @@ class PlayerAudio : BaseAudioProcessor() {
             if(leveling && count>0) {
                 val rms = sum/count
                 if(rms>.000025) meanSquare = if(meanSquare==0.0)rms else meanSquare*.96+rms*.04
-                val target = if(rms<=.000025 || meanSquare<=0)1.0 else (.16/sqrt(meanSquare)).coerceIn(.25,2.0)
+                val target = taggedGain ?: if(rms<=.000025 || meanSquare<=0)1.0 else (.16/sqrt(meanSquare)).coerceIn(.25,2.0)
                 val start = gain
                 gain += (target-gain)*.10
                 for(index in 0 until count) {
@@ -150,4 +151,24 @@ class TrackCrossfade(private val context:Context,private val main:ExoPlayer) {
         reset()
         if(overlap>0)main.seekTo(overlap)
     }
+}
+
+fun replayGain(tracks:androidx.media3.common.Tracks, album:Boolean):Double?{
+    val gains=mutableMapOf<String,Double>()
+    for(group in tracks.groups)for(index in 0 until group.length){
+        if(!group.isTrackSelected(index))continue
+        val metadata=group.getTrackFormat(index).metadata ?: continue
+        for(i in 0 until metadata.length()){
+            val tag=when(val frame=metadata.get(i)){
+                is androidx.media3.extractor.metadata.id3.TextInformationFrame -> frame.description to frame.values.firstOrNull()
+                is androidx.media3.extractor.metadata.vorbis.VorbisComment -> frame.key to frame.value
+                else -> continue
+            }
+            val key=tag.first?.uppercase(java.util.Locale.ROOT) ?: continue
+            if(key !in setOf("REPLAYGAIN_ALBUM_GAIN","REPLAYGAIN_TRACK_GAIN"))continue
+            val db=tag.second?.trim()?.substringBefore(" ")?.toDoubleOrNull() ?: continue
+            if(db.isFinite())gains[key]=Math.pow(10.0,db.coerceIn(-30.0,18.0)/20.0)
+        }
+    }
+    return (if(album)gains["REPLAYGAIN_ALBUM_GAIN"] else null) ?: gains["REPLAYGAIN_TRACK_GAIN"]
 }

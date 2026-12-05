@@ -48,6 +48,7 @@ class Playback : MediaSessionService() {
     var eq: Equalizer? = null
     private val failed = mutableSetOf<String>()
     private var playedId = ""
+    var radioSeed:String?=null
     var sessionAutoplay=true
     private var measuredAt=0L
     private var measuredId=""
@@ -83,7 +84,7 @@ class Playback : MediaSessionService() {
                 val config=lib.config.value
                 audio.leveling=outputProfiles.effective("leveling")==true
                 audio.visualize=config.optBoolean("visualizer")
-                crossfade.update(((outputProfiles.effective("crossfade") as? Number)?.toLong() ?: 0)*1000L,!finishTrack && b<0L,audio.leveling)
+                crossfade.update(((outputProfiles.effective("crossfade") as? Number)?.toLong() ?: 0)*1000L,!finishTrack && b<0L && !albumTransition(config),audio.leveling)
                 account()
                 if(heard>=30000)flush()
                 if (player.isPlaying && ++ticks % 20 == 0) savePosition()
@@ -91,6 +92,14 @@ class Playback : MediaSessionService() {
             }
         }
 
+    private fun albumTransition(config:JSONObject):Boolean{
+        if(!config.optBoolean("gaplessAlbums",true) || player.shuffleModeEnabled)return false
+        val index=player.nextMediaItemIndex
+        if(index !in 0 until player.mediaItemCount)return false
+        val current=lib.songs.value[player.currentMediaItem?.mediaId] ?: return false
+        val next=lib.songs.value[player.getMediaItemAt(index).mediaId] ?: return false
+        return current.album.isNotBlank() && current.albumKey==next.albumKey
+    }
     fun equalize() {
         runCatching { eq?.release() }
         eq = null
@@ -190,6 +199,7 @@ class Playback : MediaSessionService() {
         restore()
         player.addListener(
             object : Player.Listener {
+                override fun onTracksChanged(tracks:Tracks){audio.taggedGain=replayGain(tracks,lib.config.value.str("gainMode")=="Album gain")}
                 override fun onAudioSessionIdChanged(audioSessionId: Int) {
                     equalize()
                 }
@@ -257,10 +267,10 @@ class Playback : MediaSessionService() {
 
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_ENDED) {
-                        if(!finishTrack && sessionAutoplay && lib.config.value.optBoolean("autoplay",true) && player.playWhenReady){
-                            val seed=lib.songs.value[player.currentMediaItem?.mediaId]
+                        if(!finishTrack && (radioSeed!=null || sessionAutoplay && lib.config.value.optBoolean("autoplay",true)) && player.playWhenReady){
+                            val seed=lib.songs.value[radioSeed ?: player.currentMediaItem?.mediaId]
                             val used=(0 until player.mediaItemCount).map{player.getMediaItemAt(it).mediaId}.toSet()
-                            val extra=picks(lib.songs.value.values.filter{it.id !in used},lib.config.value,seed,"autoplay",45,System.currentTimeMillis(),12)
+                            val extra=picks(lib.songs.value.values.filter{it.id !in used},lib.config.value,seed,"autoplay",if(radioSeed!=null)lib.config.value.optInt("radioVariety",45) else 45,System.currentTimeMillis(),12)
                             if(extra.isNotEmpty()){
                                 val at=player.mediaItemCount
                                 player.addMediaItems(extra.map{it.song.item()});player.seekTo(at,0);player.prepare();player.play()
