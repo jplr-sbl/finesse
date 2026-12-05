@@ -202,6 +202,7 @@ class Ui(
         val tracks = list.filter { it.available && it.uri.isNotBlank() }
         val i = tracks.indexOfFirst { it.id == start.id }
         if (i < 0) return
+        service?.albumQueue=false
         service?.radioSeed=null
         player.setMediaItems(tracks.map { it.item() }, i, 0L)
         player.prepare()

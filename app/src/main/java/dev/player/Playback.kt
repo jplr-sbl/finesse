@@ -48,6 +48,7 @@ class Playback : MediaSessionService() {
     var eq: Equalizer? = null
     private val failed = mutableSetOf<String>()
     private var playedId = ""
+    var albumQueue=false
     var radioSeed:String?=null
     var sessionAutoplay=true
     private var measuredAt=0L
@@ -98,7 +99,12 @@ class Playback : MediaSessionService() {
         if(index !in 0 until player.mediaItemCount)return false
         val current=lib.songs.value[player.currentMediaItem?.mediaId] ?: return false
         val next=lib.songs.value[player.getMediaItemAt(index).mediaId] ?: return false
-        return current.album.isNotBlank() && current.albumKey==next.albumKey
+        if(current.album.isBlank() || current.albumKey!=next.albumKey || current.id==next.id)return false
+        val disc=current.disc.coerceAtLeast(1)
+        val nextDisc=next.disc.coerceAtLeast(1)
+        return (disc==nextDisc && current.track>0 && next.track==current.track+1) ||
+            (nextDisc==disc+1 && next.track==1) ||
+            (albumQueue && (current.track==0 || next.track==0))
     }
     fun equalize() {
         runCatching { eq?.release() }

@@ -114,6 +114,7 @@ fun Ui.playOrdered(tracks:List<Song>) {
     if(tracks.isEmpty())return
     player.shuffleModeEnabled=false
     play(tracks,tracks.first())
+    service?.albumQueue=tracks.first().album.isNotBlank() && tracks.all{it.albumKey==tracks.first().albumKey}
 }
 
 @Composable
