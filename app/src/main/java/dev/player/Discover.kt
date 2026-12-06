@@ -100,13 +100,13 @@ fun SearchScreen(u: Ui) {
             item {
                 Heading("Browse your music")
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    listOf("Albums","Artists","Genres","Folders").chunked(2).forEach { pair ->
+                    val covers=remember(u.library){u.library.filter{!it.online && it.art.isNotBlank()}.distinctBy{it.albumKey}.take(4)}
+                    val swatches=listOf(Color(0xff75354e),Color(0xff345d67),Color(0xff594584),Color(0xff80502e))
+                    listOf("Albums","Artists","Genres","Folders").chunked(2).forEachIndexed { row,pair ->
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            pair.forEachIndexed { index, name ->
-                                val sample=u.library.firstOrNull{it.art.isNotBlank() && !it.online && if(index==0)it.album.isNotBlank() else it.artist.isNotBlank()}
-                                CompactShortcut(HomeShortcut(name,sample,if(name=="Folders")"folder" else "disk"){
-                                    u.group=name;u.tab("Library")
-                                },Modifier.weight(1f))
+                            pair.forEachIndexed { col,name ->
+                                val index=row*2+col
+                                BrowseTile(name,covers.getOrNull(index),Modifier.weight(1f),swatches[index]){u.group=name;u.tab("Library")}
                             }
                         }
                     }

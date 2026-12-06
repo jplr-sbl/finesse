@@ -8,6 +8,9 @@ import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
@@ -279,6 +282,7 @@ class Ui(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun App(activity: MainActivity, lib: Library) {
     val cfg = lib.config.collectAsState()
     val db = lib.songs.collectAsState()
@@ -453,6 +457,7 @@ fun App(activity: MainActivity, lib: Library) {
                                     .forEach { tab ->
                                         val active = u.page.name == tab
                                         val tint = if (active) accent else Muted
+                                        val indicator by animateDpAsState(if(active)30.dp else 0.dp,label="Selected tab")
                                         Column(
                                             Modifier.weight(1f)
                                                 .semantics { selected = active }
@@ -473,6 +478,8 @@ fun App(activity: MainActivity, lib: Library) {
                                                 tint,
                                             )
                                             Text(tab, fontSize = 11.sp, color = tint)
+                                            Spacer(Modifier.height(3.dp))
+                                            Box(Modifier.width(indicator).height(2.dp).background(tint,CircleShape))
                                         }
                                     }
                             }
@@ -544,23 +551,17 @@ fun App(activity: MainActivity, lib: Library) {
             }
             }
             if (u.dialog != null)
-                AlertDialog(
-                    onDismissRequest = { u.dialog = null },
-                    containerColor = Panel,
-                    title = { Heading(u.dialogTitle) },
-                    text = {
-                        key(u.dialogTitle) {
-                            Column(
-                                Modifier.fillMaxWidth()
-                                    .heightIn(max = 510.dp)
-                                    .verticalScroll(rememberScrollState())
-                            ) {
-                                u.dialog?.invoke()
+                ModalBottomSheet(onDismissRequest={u.dialog=null},containerColor=LocalPanel.current,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
+                    key(u.dialogTitle){
+                        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,bottom=18.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Heading(u.dialogTitle,Modifier.weight(1f))
+                                TextButton({u.dialog=null}){Text("Close")}
                             }
+                            u.dialog?.invoke()
                         }
-                    },
-                    confirmButton = { TextButton({ u.dialog = null }) { Text("Close") } },
-                )
+                    }
+                }
         }
     }
 }
@@ -573,7 +574,10 @@ fun Mini(u: Ui) {
     val tint = sleeveColor(s,LocalAccent.current).copy(alpha=.70f)
     val player = u.p
     val fraction = ((player?.currentPosition ?: 0L).toFloat() / (player?.duration ?: 1L).coerceAtLeast(1L)).coerceIn(0f,1f)
-    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).clip(RoundedCornerShape(10.dp)).background(LocalPanel.current).background(Brush.horizontalGradient(listOf(tint,tint.copy(alpha=.18f))))){
+    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).pointerInput(s.id){
+        var dy=0f
+        detectVerticalDragGestures(onDragStart={dy=0f},onDragEnd={if(dy < -34.dp.toPx())u.nav(Page("Now playing"))}){change,delta->change.consume();dy+=delta}
+    }.clip(RoundedCornerShape(10.dp)).background(LocalPanel.current).background(Brush.horizontalGradient(listOf(tint,tint.copy(alpha=.18f))))){
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }

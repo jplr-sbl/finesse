@@ -42,7 +42,8 @@ fun Home(u: Ui) {
         }
         val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
         for(shelf in shown) when(shelf){
-                "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
+                "Record shelf" -> item { RecordShelf(u,local) }
+        "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
         "Weekly rewind" -> item { Column { WeeklyShelf(u) } }
         "Quick shortcuts" -> item {
             val playlists = u.c.obj("lists")
