@@ -124,6 +124,9 @@ class DeviceTest {
                 val bitmap=ins.uiAutomation.takeScreenshot()
                 File(directory,"$name.png").outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
                 bitmap.recycle()
+                val copy=ins.uiAutomation.executeShellCommand("cp ${File(directory,"$name.png").absolutePath} /sdcard/Download/player-ui-$name.png")
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(copy).use{it.readBytes()}
+
             }
             waitForLabel("Record shelf")
             waitForLabel(s.album)

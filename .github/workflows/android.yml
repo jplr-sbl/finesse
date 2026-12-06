@@ -39,7 +39,7 @@ jobs:
           script: |
             mkdir -p interface-previews
             ./gradlew connectedDebugAndroidTest || (adb logcat -d -s AndroidRuntime:E ExoPlayerImplInternal:E AudioTrack:E; exit 1)
-            adb pull /sdcard/Android/data/dev.player.music/files/screens/. interface-previews/
+            for screen in home album search filters; do adb pull "/sdcard/Download/player-ui-$screen.png" "interface-previews/$screen.png"; done
 
       - uses: actions/upload-artifact@v4
         with:
