@@ -36,8 +36,15 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: ./gradlew connectedDebugAndroidTest || (adb logcat -d -s AndroidRuntime:E ExoPlayerImplInternal:E AudioTrack:E; exit 1)
+          script: |
+            mkdir -p interface-previews
+            ./gradlew connectedDebugAndroidTest || (adb logcat -d -s AndroidRuntime:E ExoPlayerImplInternal:E AudioTrack:E; exit 1)
+            adb pull /sdcard/Android/data/dev.player.music/files/screens/. interface-previews/
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Player-interface
+          path: interface-previews/
       - name: Stage tested APK for release signing
         if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 1.8 interactive record shelf'
         run: |

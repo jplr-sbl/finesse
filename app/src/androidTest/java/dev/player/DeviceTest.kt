@@ -114,6 +114,31 @@ class DeviceTest {
                 }
             }
             val s = lib.songs.value.values.first { it.root == root.toString() }
+            fun waitForLabel(label:String){
+                until("Player did not display $label"){
+                    ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)?.isNotEmpty()==true
+                }
+            }
+            fun capture(name:String){
+                val directory=File(ctx.getExternalFilesDir(null),"screens").apply{mkdirs()}
+                val bitmap=ins.uiAutomation.takeScreenshot()
+                File(directory,"$name.png").outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+                bitmap.recycle()
+            }
+            waitForLabel("Record shelf")
+            waitForLabel(s.album)
+            capture("home")
+            clickLabel(s.album)
+            waitForLabel("Play album")
+            capture("album")
+            ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            clickLabel("Search")
+            waitForLabel("Browse your music")
+            capture("search")
+            clickLabel("Filters and saved searches")
+            waitForLabel("Close")
+            capture("filters")
+            clickLabel("Close")
             Assert.assertEquals(7, s.track)
             Assert.assertEquals(2, s.disc)
             Assert.assertEquals("Transit Choir", s.artist)
