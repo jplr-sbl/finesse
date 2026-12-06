@@ -92,9 +92,21 @@ class DeviceTest {
             ins.runOnMainSync {
                 activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial), 42)
             }
+            fun labels():List<android.view.accessibility.AccessibilityNodeInfo>{
+                val rootNode=ins.uiAutomation.rootInActiveWindow ?: return emptyList()
+                val nodes=mutableListOf(rootNode)
+                var index=0
+                while(index<nodes.size){
+                    val parent=nodes[index++]
+                    for(child in 0 until parent.childCount)parent.getChild(child)?.let(nodes::add)
+                }
+                return nodes
+            }
+            fun matches(node:android.view.accessibility.AccessibilityNodeInfo,label:String)=
+                node.text?.toString().equals(label,true) || node.contentDescription?.toString().equals(label,true)
             fun clickLabel(text: String) {
                 until("Folder picker did not show $text") {
-                    val nodes = ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(text).orEmpty()
+                    val nodes = labels().filter{matches(it,text)}
                     nodes.any { child ->
                         var node: android.view.accessibility.AccessibilityNodeInfo? = child
                         while (node != null && !node.isClickable) node = node.parent
@@ -116,7 +128,7 @@ class DeviceTest {
             val s = lib.songs.value.values.first { it.root == root.toString() }
             fun waitForLabel(label:String){
                 until("Player did not display $label"){
-                    ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)?.isNotEmpty()==true
+                    labels().any{matches(it,label)}
                 }
             }
             fun capture(name:String){
@@ -128,6 +140,7 @@ class DeviceTest {
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(copy).use{it.readBytes()}
 
             }
+            ins.startActivitySync(Intent(ctx,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             waitForLabel("Record shelf")
             waitForLabel(s.album)
             capture("home")
