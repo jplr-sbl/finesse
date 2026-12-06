@@ -140,7 +140,7 @@ class DeviceTest {
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(copy).use{it.readBytes()}
 
             }
-            ins.startActivitySync(Intent(ctx,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            ctx.startActivity(Intent(ctx,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             waitForLabel("Record shelf")
             waitForLabel(s.album)
             capture("home")
