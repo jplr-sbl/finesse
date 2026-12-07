@@ -182,7 +182,7 @@ fun Shortcut(icon: String, label: String, count: Int, mod: Modifier, go: () -> U
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", onTap: (() -> Unit)? = null) {
+fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", trackNumber:Boolean=false, onTap: (() -> Unit)? = null) {
     val selected = s.id in u.selected
     fun select() {
         if (!u.selected.remove(s.id)) u.selected.add(s.id)
@@ -204,7 +204,9 @@ fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", onTap: (()
             .padding(vertical = if (LocalDensityMode.current) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(s, Modifier.size(if (LocalDensityMode.current) 38.dp else 48.dp), 110)
+        if(trackNumber)Box(Modifier.width(36.dp),contentAlignment=Alignment.Center){
+            Text(if(u.current?.id==s.id)"♪" else s.track.takeIf{it>0}?.toString() ?: "–",fontFamily=FontFamily.Monospace,color=if(u.current?.id==s.id)LocalAccent.current else Muted)
+        }else Cover(s, Modifier.size(if (LocalDensityMode.current) 38.dp else 48.dp), 110)
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Line(
                 s.title,
@@ -410,6 +412,19 @@ fun LibraryScreen(u: Ui) {
                 u.ordered(local.filter { groupKey(it, kind) == page.key }, kind)
             else -> u.ordered(local, kind)
         }
+    var albumQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val albumSort=u.c.optString("albumOrder","Title")
+    val columns=u.c.optInt("albumColumns",2).coerceIn(2,3)
+    val entries=remember(groups,kind,albumQuery,albumSort){
+        if(kind!="Albums" || !groupMode)groups.entries.sortedBy{it.key.lowercase()}
+        else groups.entries.filter{albumQuery.isBlank() || fold(it.key).contains(fold(albumQuery))}.let{matches->
+            when(albumSort){
+                "Artist"->matches.sortedBy{fold(it.key)}
+                "Newest"->matches.sortedByDescending{entry->entry.value.maxOf{it.added}}
+                else->matches.sortedBy{fold(it.value.first().album)}
+            }
+        }
+    }
     val label = if (sub) page.label else "Your library"
     LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
@@ -447,6 +462,15 @@ fun LibraryScreen(u: Ui) {
             }
         }
         if (!sub) item { Pills(categories, u.group) { u.group = it } }
+        if(groupMode && kind=="Albums")item{
+            OutlinedTextField(albumQuery,{albumQuery=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Find an album or artist")})
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Caps("${entries.size} albums",Modifier.weight(1f))
+                TextButton({u.menu("Sort albums"){listOf("Title","Artist","Newest").forEach{order->Action(order,{u.lib.set("albumOrder",order);u.dialog=null})}}}){Text(albumSort)}
+                TextButton({u.lib.set("grid",true);u.lib.set("albumColumns",if(columns==2)3 else 2)}){Text(if(columns==2)"Compact grid" else "Large grid")}
+            }
+            if(entries.isEmpty() && albumQuery.isNotBlank())TextButton({albumQuery=""}){Text("Clear album search")}
+        }
         if (kind == "Playlist")
             item {
                 PlaylistCover(u,pl,Modifier.size(140.dp))
@@ -458,12 +482,14 @@ fun LibraryScreen(u: Ui) {
             val album=visible.sortedWith(compareBy({it.disc},{it.track},{it.title}))
             val featured=album.firstOrNull{it.art.isNotEmpty()} ?: album.first()
             val tint=sleeveColor(featured,Color(0xff354964))
-            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(tint,Color.Transparent)),Round).padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                Cover(featured,Modifier.widthIn(max=360.dp).fillMaxWidth().aspectRatio(1f),720,6)
-                Spacer(Modifier.height(12.dp))
-                Line(featured.albumArtist.ifBlank{featured.artist},bold=true)
-                Text("${album.size} tracks · ${stamp(album.sumOf{it.duration})}",color=Muted)
-                Button({u.playOrdered(album.filter{it.available})},enabled=album.any{it.available}){Text("Play album")}
+            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(tint,tint.copy(alpha=.12f))),RoundedCornerShape(10.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+                Cover(featured,Modifier.fillMaxWidth(.42f).aspectRatio(1f),480,4)
+                Column(Modifier.weight(1f).padding(start=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Caps(listOf(featured.year,featured.genre).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Album"})
+                    Line(featured.albumArtist.ifBlank{featured.artist},bold=true)
+                    Text("${album.size} tracks · ${stamp(album.sumOf{it.duration})}",color=Muted,fontSize=13.sp)
+                    Button({u.playOrdered(album.filter{it.available})},enabled=album.any{it.available}){Text("Play album")}
+                }
             }
             TextButton({u.albumArtwork(visible)}){Text("Album artwork")}}
         if(sub && kind in listOf("Albums","Artists","Album artists"))visible.firstOrNull{it.available}?.let{seed->item{TextButton({u.radioDesk(seed)}){Text("Start library radio")}}}
@@ -476,12 +502,12 @@ fun LibraryScreen(u: Ui) {
                 )
                 if (local.isEmpty()) Button({ u.pickFolder() }) { Text("Choose folder") }
             }
-        val entries = groups.entries.sortedBy { it.key.lowercase() }
+
         if (groupMode && kind == "Albums" && u.c.optBoolean("grid", true))
-            items(entries.chunked(2)) { pair ->
+            items(entries.chunked(columns)) { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { (key, ss) ->
-                        val s = ss.first()
+                        val s = ss.firstOrNull{it.art.isNotBlank()} ?: ss.first()
                         Column(
                             Modifier.weight(1f)
                                 .clickable {
@@ -489,12 +515,13 @@ fun LibraryScreen(u: Ui) {
                                 }
                                 .padding(bottom = 12.dp)
                         ) {
-                            Cover(s, Modifier.fillMaxWidth().aspectRatio(1f), 300)
+                            Cover(s, Modifier.fillMaxWidth().aspectRatio(1f), 360, 5)
+                            Spacer(Modifier.height(6.dp))
                             Line(s.album.ifBlank { "Unknown album" }, bold = true)
                             Line(s.albumArtist.ifBlank { s.artist }, color = Muted)
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(columns-pair.size){Spacer(Modifier.weight(1f))}
                 }
             }
         else
@@ -534,7 +561,9 @@ fun LibraryScreen(u: Ui) {
                 }
             }
         itemsIndexed(visible) { i, s ->
-            SongRow(u, s, visible, if(sub && kind=="Albums") "Disc ${s.disc.coerceAtLeast(1)} · Track ${s.track} · ${s.artist}" else "")
+            if(sub && kind=="Albums" && (visible.firstOrNull()==s || visible.getOrNull(visible.indexOf(s)-1)?.disc!=s.disc) && visible.last().disc>1)
+                Caps("Disc ${s.disc.coerceAtLeast(1)}",Modifier.padding(vertical=8.dp))
+            SongRow(u,s,visible,trackNumber=sub && kind=="Albums")
             if (kind == "Playlist" && !pl.has("rule"))
                 Row {
                     TextButton({ if (i > 0) u.moveList(page.key, i, i - 1) }, enabled = i > 0) {

@@ -73,6 +73,9 @@ fun SearchScreen(u: Ui) {
     SideEffect { u.ambiguous = blocked }
     val pairs = remember(page, u.library, u.c, u.ambiguous) { page.rows.map { it to u.match(it) } }
     val merged = (local + pairs.mapNotNull { it.second }).distinctBy { it.id }
+    var resultType by androidx.compose.runtime.saveable.rememberSaveable(q){mutableStateOf("Songs")}
+    val albums=remember(local){local.filter{it.album.isNotBlank()}.groupBy{it.albumKey}.entries.sortedBy{it.value.first().album.lowercase()}}
+    val artists=remember(local){local.filter{it.artist.isNotBlank()}.groupBy{it.artist}.entries.sortedBy{it.key.lowercase()}}
     LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
         item {
             Heading("Search")
@@ -112,8 +115,24 @@ fun SearchScreen(u: Ui) {
                     }
                 }
             }
-        if (q.isNotEmpty()) item { Caps("On device · ${merged.size}") }
-        items(merged, key = { it.id }) { s -> SongRow(u, s, merged) }
+        if(q.isNotEmpty())item{
+            Pills(listOf("Songs","Albums","Artists"),resultType){resultType=it}
+        }
+        if(q.isNotEmpty() && resultType!="Songs"){
+            val groups=if(resultType=="Albums")albums else artists
+            if(groups.isEmpty())item{Hint("No matching ${resultType.lowercase()} in your library.")}
+            items(groups,key={resultType+it.key}){(key,tracks)->
+                val cover=tracks.firstOrNull{it.art.isNotBlank()} ?: tracks.first()
+                val title=if(resultType=="Albums")cover.album else key
+                Row(Modifier.fillMaxWidth().clickable{u.openGroup(resultType,key,title)}.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
+                    Cover(cover,Modifier.size(58.dp),150,if(resultType=="Artists")29 else 4)
+                    Column(Modifier.weight(1f).padding(horizontal=12.dp)){Line(title,bold=true);Line(if(resultType=="Albums")cover.albumArtist.ifBlank{cover.artist} else "${tracks.size} matching tracks",color=Muted)}
+                }
+            }
+            return@LazyColumn
+        }
+        if(q.isNotEmpty())item{Caps("On device · ${merged.size}")}
+        items(merged,key={it.id}){song->SongRow(u,song,merged)}
         if (busy)
             item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp)) }
         if (page.message.isNotBlank()) item { Hint(page.message) }
