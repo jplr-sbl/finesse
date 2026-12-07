@@ -446,44 +446,7 @@ fun App(activity: MainActivity, lib: Library) {
                 bottomBar = {
                     Column(Modifier.background(Brush.verticalGradient(listOf(bg.copy(alpha=.80f),bg)))) {
                         if (u.current != null && u.page.name != "Now playing") Mini(u)
-                        if (u.page.name in mainTabs) {
-                            HorizontalDivider(color = Paper.copy(alpha = .1f))
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                mainTabs
-                                    .filter { it !in c.arr("hiddenTabs").strings() }
-                                    .forEach { tab ->
-                                        val active = u.page.name == tab
-                                        val tint = if (active) accent else Muted
-                                        val indicator by animateDpAsState(if(active)30.dp else 0.dp,label="Selected tab")
-                                        Column(
-                                            Modifier.weight(1f)
-                                                .semantics { selected = active }
-                                                .clickable(role = Role.Tab) { u.tab(tab) }
-                                                .padding(vertical = 9.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            Glyph(
-                                                mapOf(
-                                                        "Home" to "home",
-                                                        "Library" to "library",
-                                                        "Search" to "search",
-                                                        "Playlists" to "lists",
-                                                    )
-                                                    .getValue(tab),
-                                                null,
-                                                Modifier.size(21.dp),
-                                                tint,
-                                            )
-                                            Text(tab, fontSize = 11.sp, color = tint)
-                                            Spacer(Modifier.height(3.dp))
-                                            Box(Modifier.width(indicator).height(2.dp).background(tint,CircleShape))
-                                        }
-                                    }
-                            }
-                        }
+                        if (u.page.name in mainTabs) PlayerDock(u)
                     }
                 },
             ) { padding ->

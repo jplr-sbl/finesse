@@ -25,14 +25,7 @@ fun NowPlayingArtwork(u: Ui) {
     val tick = u.ticker
     val theme = u.c.optString("theme", "Sleeve")
     val studio = theme == "Studio"
-    val bmp = coverBitmap(s.art, 128)
-    val hue =
-        remember(bmp) {
-            bmp?.let {
-                val px = it.getPixel(it.width / 2, it.height / 3)
-                Color(px).copy(alpha = .28f)
-            } ?: Color.Transparent
-        }
+    val hue=sleeveColor(s,LocalAccent.current)
     var drag by remember(s.id) { mutableStateOf<Float?>(null) }
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
@@ -45,24 +38,7 @@ fun NowPlayingArtwork(u: Ui) {
     ) {
         val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
         val artwork:@Composable ()->Unit = {
-        Box(
-            Modifier.fillMaxWidth()
-                .background(
-                    if (theme == "Sleeve") Brush.verticalGradient(listOf(hue, Color.Transparent))
-                    else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)),
-                    Round,
-                )
-                .padding(if (studio) 6.dp else 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Cover(
-                s,
-                Modifier.widthIn(max = if (studio) (maxArt * .58).dp else maxArt.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
-                720,
-            )
-        }
+            SleeveStage(s,if(studio)(maxArt*.75f).toInt() else maxArt,hue)
         }
         if(!controlsFirst) artwork()
         if(u.c.optBoolean("visualizer")) Waveform(u)
@@ -72,7 +48,7 @@ fun NowPlayingArtwork(u: Ui) {
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Heading(s.title)
+                Text(s.title,color=Paper,fontSize=30.sp,lineHeight=32.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
                 Text(
                     s.artist.ifBlank { "Unknown artist" },
                     Modifier.clickable {

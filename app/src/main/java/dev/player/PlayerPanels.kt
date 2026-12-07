@@ -53,9 +53,12 @@ fun NowPlaying(u:Ui) {
     val pager=rememberPagerState { pages.size }
     val scope=rememberCoroutineScope()
     Column(Modifier.fillMaxSize()){
-        TabRow(pager.currentPage,containerColor=Bg) {
-            pages.forEachIndexed { index,title ->
-                Tab(pager.currentPage==index,{scope.launch{pager.animateScrollToPage(index)}},text={Text(title)})
+        Row(Modifier.fillMaxWidth().padding(vertical=6.dp).background(LocalPanel.current,Round).padding(3.dp)){
+            pages.forEachIndexed{index,title->
+                val selected=pager.currentPage==index
+                Surface(onClick={scope.launch{pager.animateScrollToPage(index)}},modifier=Modifier.weight(1f),shape=Round,color=if(selected)LocalAccent.current else androidx.compose.ui.graphics.Color.Transparent){
+                    Box(Modifier.heightIn(min=44.dp),contentAlignment=Alignment.Center){Text(title,color=if(selected)Ink else Paper)}
+                }
             }
         }
         HorizontalPager(pager,Modifier.weight(1f),verticalAlignment=Alignment.Top) { page ->

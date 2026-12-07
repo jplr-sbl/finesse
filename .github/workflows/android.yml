@@ -46,7 +46,7 @@ jobs:
           name: Player-interface
           path: interface-previews/
       - name: Stage tested APK for release signing
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 1.8 interactive record shelf'
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 1.9 playback redesign'
         run: |
           mkdir -p .release
           cp app/build/outputs/apk/standalone/app-standalone-unsigned.apk .release/Player-unsigned.apk
