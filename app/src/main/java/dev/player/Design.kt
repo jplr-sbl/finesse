@@ -24,23 +24,23 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-val Paper = Color(0xfff4f1e9)
-val Muted = Color(0xffaba9a3)
-val Panel = Color(0xff232425)
+val Paper = Color(0xfffafafa)
+val Muted = Color(0xffb3b3b3)
+val Panel = Color(0xff242424)
 val Peach = Color(0xffffb583)
-val Bg = Color(0xff141516)
-val Ink = Color(0xff1c1916)
-val Round = RoundedCornerShape(16.dp)
+val Bg = Color(0xff101010)
+val Ink = Color(0xff101310)
+val Round = RoundedCornerShape(8.dp)
 val accents =
     listOf(
-        Peach,
+        Color(0xff35dc78),
         Color(0xffbadfa5),
         Color(0xffb7c4ff),
         Color(0xffedb7dc),
         Color(0xfff0d78b),
         Color(0xff9adcd6),
     )
-val LocalAccent = staticCompositionLocalOf { Peach }
+val LocalAccent = staticCompositionLocalOf { accents.first() }
 val LocalCorners = staticCompositionLocalOf { 12 }
 val LocalDensityMode = staticCompositionLocalOf { false }
 private val images = object:LruCache<String,Bitmap>(12*1024*1024){
@@ -146,7 +146,7 @@ fun Caps(s: String, mod: Modifier = Modifier, color: Color = Muted) {
         color = color,
         fontSize = 10.sp,
         letterSpacing = 1.7.sp,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
     )
 }
@@ -157,10 +157,10 @@ fun Heading(s: String, mod: Modifier = Modifier) {
         s,
         mod,
         color = Paper,
-        fontSize = 26.sp,
-        lineHeight = 30.sp,
+        fontSize = 30.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-1).sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.ExtraBold,
     )
 }
 
@@ -259,11 +259,11 @@ fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
             Surface(
                 onClick = { action(v) },
                 shape = CircleShape,
-                color = if (on) LocalAccent.current else Panel,
+                color = if (on) Paper else LocalPanel.current,
             ) {
                 Text(
                     v,
-                    Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     fontSize = 13.sp,
                     color = if (on) Ink else Paper,
                     fontWeight = FontWeight.Medium,

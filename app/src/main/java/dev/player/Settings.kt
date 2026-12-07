@@ -19,7 +19,7 @@ fun Toggle(name: String, value: Boolean, set: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, Modifier.weight(1f).padding(end = 8.dp), fontSize = 15.sp)
-        Switch(value, set)
+        Switch(value, set,colors=SwitchDefaults.colors(checkedTrackColor=LocalAccent.current,checkedThumbColor=Ink,uncheckedTrackColor=Panel,uncheckedThumbColor=Muted))
     }
 }
 

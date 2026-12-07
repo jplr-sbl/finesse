@@ -670,14 +670,23 @@ fun Playlists(u: Ui) {
     var folder by remember { mutableStateOf("All playlists") }
     LazyColumn {
         item {
-            Heading("Playlists")
-            TextButton({u.nav(Page("Playlist overlap"))}){Text("Playlist overlap")}
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Heading("Playlists",Modifier.weight(1f))
+                FilledIconButton({u.ask("Playlist name"){u.lib.playlist(it,emptyList())}}){Glyph("plus","Create playlist",Modifier.size(20.dp),Ink)}
+                Tool("more","Playlist tools",{u.menu("Playlist tools"){
+                    Action("New smart playlist",{u.smartPlaylist()})
+                    Action("Playlist overlap",{u.nav(Page("Playlist overlap"))})
+                }})
+            }
+            val favorites=u.c.arr("favorites").strings()
+            Row(Modifier.fillMaxWidth().padding(vertical=10.dp).clickable{u.openGroup("Favorites","","Liked songs")},verticalAlignment=Alignment.CenterVertically){
+                Box(Modifier.size(68.dp).background(Brush.linearGradient(listOf(Color(0xff6041bf),Color(0xff93cbc4))),RoundedCornerShape(4.dp)),contentAlignment=Alignment.Center){Glyph("heart",null,Modifier.size(30.dp),Paper)}
+                Column(Modifier.padding(start=14.dp)){Line("Liked songs",bold=true);Line("${favorites.size} tracks",color=Muted)}
+            }
             Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}
-            TextButton({u.smartPlaylist()}) { Text("New smart playlist") }
+
             Row {
-                TextButton({ u.ask("Playlist name") { u.lib.playlist(it, emptyList()) } }) {
-                    Text("Create playlist")
-                }
+
                 TextButton({
                     u.import(arrayOf("*/*")) { uri ->
                         u.task {

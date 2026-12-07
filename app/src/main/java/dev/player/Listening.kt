@@ -185,8 +185,10 @@ fun LyricsContent(u: Ui,s: Song) {
                 Modifier.fillMaxWidth()
                     .clickable { u.p?.seekTo((line.at+offset).coerceAtLeast(0L)) }
                     .padding(vertical = 6.dp),
-                color = if (i == active) LocalAccent.current else Muted,
-                fontSize = if (i == active) 19.sp else 16.sp,
+                color = if (i == active) Paper else Muted,
+                fontWeight=if(i==active)FontWeight.Black else FontWeight.Bold,
+                fontSize = if (i == active) 27.sp else 23.sp,
+                lineHeight=32.sp,
             )
         }
     }

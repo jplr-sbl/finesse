@@ -411,7 +411,7 @@ fun App(activity: MainActivity, lib: Library) {
         LocalAccent provides accent,
         LocalPanel provides panel,
         LocalProgress provides (parseThemeColor(colors.str("Progress")) ?: accent),
-        LocalCorners provides c.optInt("corners", 12),
+        LocalCorners provides c.optInt("corners", 5),
         LocalDensityMode provides c.optBoolean("compact", theme == "Studio"),
         LocalDensity provides
             Density(density.density, density.fontScale * c.optDouble("textScale", 1.0).toFloat()),
@@ -425,6 +425,13 @@ fun App(activity: MainActivity, lib: Library) {
                     surface = panel,
                     onSurface = Paper,
                     secondary = accent,
+                    onSecondary=Ink, tertiary=Paper, onTertiary=Ink,
+                    primaryContainer=accent, onPrimaryContainer=Ink,
+                    secondaryContainer=Color(0xff303530), onSecondaryContainer=Paper,
+                    surfaceVariant=Color(0xff272727), onSurfaceVariant=Muted,
+                    surfaceContainer=panel,surfaceContainerHigh=Color(0xff292929),
+                    surfaceContainerHighest=Color(0xff343434), outline=Color(0xff686868),
+                    surfaceTint=Color.Transparent,
                 )
         ) {
             BackHandler(
@@ -457,7 +464,7 @@ fun App(activity: MainActivity, lib: Library) {
                     ) {
                         if (u.stack.size > 1) Tool("back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
                         else {
-                            Glyph("disk", null, Modifier.size(22.dp), accent)
+                            Box(Modifier.size(28.dp).background(accent,CircleShape),contentAlignment=Alignment.Center){Glyph("disk",null,Modifier.size(19.dp),Ink)}
                             Spacer(Modifier.width(8.dp))
                         }
                         Text(

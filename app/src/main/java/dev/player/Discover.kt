@@ -104,7 +104,7 @@ fun SearchScreen(u: Ui) {
                 Heading("Browse your music")
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                     val covers=remember(u.library){u.library.filter{!it.online && it.art.isNotBlank()}.distinctBy{it.albumKey}.take(4)}
-                    val swatches=listOf(Color(0xff75354e),Color(0xff345d67),Color(0xff594584),Color(0xff80502e))
+                    val swatches=listOf(Color(0xffb12e62),Color(0xff00695c),Color(0xff6841b0),Color(0xffad491a))
                     listOf("Albums","Artists","Genres","Folders").chunked(2).forEachIndexed { row,pair ->
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             pair.forEachIndexed { col,name ->

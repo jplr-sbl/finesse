@@ -18,7 +18,7 @@ data class HomeShortcut(val title: String, val track: Song?, val icon: String, v
 @Composable
 fun CompactShortcut(shortcut: HomeShortcut, modifier: Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(9.dp)).background(LocalPanel.current).clickable(onClick = shortcut.open),
+        modifier.clip(RoundedCornerShape(5.dp)).background(LocalPanel.current).clickable(onClick = shortcut.open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (shortcut.track != null) {

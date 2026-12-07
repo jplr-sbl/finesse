@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.*
 private val backgrounds = listOf("Aurora", "Midnight", "Ember", "Album glow", "Blurred artwork", "Photo", "Solid")
 
 private fun backgroundMode(config: org.json.JSONObject): String =
-    config.optString("backdrop", if (config.str("theme") == "OLED") "Solid" else "Album glow")
+    config.optString("backdrop", "Solid")
 
 @Composable
 fun Backdrop(u: Ui, modifier: Modifier) {

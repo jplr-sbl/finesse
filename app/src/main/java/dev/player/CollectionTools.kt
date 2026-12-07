@@ -83,8 +83,8 @@ fun Ui.coverDesigner(id: String) {
         Pills(listOf("Collage","Artwork","Color"),pl.optString("coverLayout","Artwork")) { layout ->
             lib.updateList(id) { it.put("coverLayout",layout) }
         }
-        Pills(listOf("Peach","Lime","Blue","Rose","Gold","Mint"), listOf("Peach","Lime","Blue","Rose","Gold","Mint").getOrElse(pl.optInt("coverColor",-1)) { "" }) {
-            val color = listOf("Peach","Lime","Blue","Rose","Gold","Mint").indexOf(it)
+        Pills(listOf("Green","Lime","Blue","Rose","Gold","Mint"), listOf("Green","Lime","Blue","Rose","Gold","Mint").getOrElse(pl.optInt("coverColor",-1)) { "" }) {
+            val color = listOf("Green","Lime","Blue","Rose","Gold","Mint").indexOf(it)
             lib.updateList(id) { pl -> pl.put("coverColor",color) }
         }
         Action("Choose a photo", { getImage { path -> lib.updateList(id) { it.put("cover",path);it.put("coverLayout","Artwork") } } })

@@ -45,7 +45,7 @@ fun Ui.homeEditor() {
 }
 
 val LocalPanel=staticCompositionLocalOf{Panel}
-val LocalProgress=staticCompositionLocalOf{Peach}
+val LocalProgress=staticCompositionLocalOf{accents.first()}
 private val themes=listOf("Background","Cards","Buttons","Progress")
 fun Ui.themeEditor(){
     menu("Custom theme"){
