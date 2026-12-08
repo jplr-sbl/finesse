@@ -3,6 +3,9 @@ package dev.player
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -156,9 +159,9 @@ fun Ui.lyrics(s: Song) {
 }
 
 @Composable
-fun LyricsContent(u: Ui,s: Song) {
-    var words by remember(s.id) { mutableStateOf(s.lyrics) }
-    LaunchedEffect(s.id, s.lrc) {
+fun LyricsContent(u: Ui,s: Song, fullPage: Boolean = false) {
+    var words by remember(s.id, s.lyrics) { mutableStateOf(s.lyrics) }
+    LaunchedEffect(s.id, s.lrc, s.lyrics) {
         if (s.lrc.isNotEmpty())
             words =
                 withContext(Dispatchers.IO) {
@@ -167,30 +170,59 @@ fun LyricsContent(u: Ui,s: Song) {
     }
     val lines = remember(words) { timedLyrics(words) }
     val tick = u.ticker
-    if (lines.isEmpty())
-        Hint(
-            words.ifBlank {
-                "No lyrics found. Place a .lrc file beside the song with the same filename, then rescan."
-            }
-        )
-    else {
-        val at = u.p?.currentPosition ?: 0
-        val offset=u.c.obj("lyricOffsets").optInt(s.id)
-        fun shift(delta:Int){u.lib.edit{cfg->cfg.put("lyricOffsets",cfg.obj("lyricOffsets").put(s.id,(offset+delta).coerceIn(-10000,10000)))}}
-        Row(verticalAlignment=Alignment.CenterVertically){TextButton({shift(-250)}){Text("Earlier")};Text("${offset} ms");TextButton({shift(250)}){Text("Later")}}
-        val active = lines.indexOfLast { it.at+offset <= at }
-        lines.forEachIndexed { i, line ->
-            Text(
-                line.words.ifBlank { "♪" },
-                Modifier.fillMaxWidth()
-                    .clickable { u.p?.seekTo((line.at+offset).coerceAtLeast(0L)) }
-                    .padding(vertical = 6.dp),
-                color = if (i == active) Paper else Muted,
-                fontWeight=if(i==active)FontWeight.Black else FontWeight.Bold,
-                fontSize = if (i == active) 27.sp else 23.sp,
-                lineHeight=32.sp,
-            )
+    if (lines.isEmpty()) {
+        val message = words.ifBlank {
+            "No lyrics found. Place a .lrc file beside the song with the same filename, then rescan."
         }
+        if (fullPage) Column(Modifier.verticalScroll(rememberScrollState())) { Hint(message) }
+        else Hint(message)
+        return
+    }
+    val at = u.p?.currentPosition ?: 0
+    val offset = u.c.obj("lyricOffsets").optInt(s.id)
+    fun shift(delta: Int) {
+        u.lib.edit { cfg ->
+            cfg.put("lyricOffsets", cfg.obj("lyricOffsets").put(s.id, (offset + delta).coerceIn(-10000, 10000)))
+        }
+    }
+    val active = lines.indexOfLast { it.at + offset <= at }
+    val state = rememberLazyListState()
+    var following by rememberSaveable(s.id) { mutableStateOf(true) }
+    if (fullPage) {
+        LaunchedEffect(state) {
+            state.interactionSource.interactions.collect {
+                if (it is DragInteraction.Start) following = false
+            }
+        }
+        LaunchedEffect(s.id, active, following) {
+            if (following && active >= 0) state.animateScrollToItem((active - 1).coerceAtLeast(0))
+        }
+    }
+    val lyricRow: @Composable (Int, Lyric) -> Unit = { i, line ->
+        Text(
+            line.words.ifBlank { "♪" },
+            Modifier.fillMaxWidth().clickable {
+                u.p?.seekTo((line.at + offset).coerceAtLeast(0L))
+                following = true
+            }.padding(vertical = 8.dp),
+            color = if (i == active) LocalAccent.current else Muted,
+            fontWeight = if (i == active) FontWeight.Black else FontWeight.Bold,
+            fontSize = if (i == active) 27.sp else 23.sp,
+            lineHeight = 32.sp
+        )
+    }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ shift(-250) }) { Text("Earlier") }
+            Text("${offset} ms")
+            TextButton({ shift(250) }) { Text("Later") }
+            if (fullPage && !following) TextButton({ following = true }) { Text("Follow") }
+        }
+        if (fullPage) {
+            LazyColumn(state = state, contentPadding = PaddingValues(bottom = 64.dp)) {
+                itemsIndexed(lines) { i, line -> lyricRow(i, line) }
+            }
+        } else lines.forEachIndexed { i, line -> lyricRow(i, line) }
     }
 }
 

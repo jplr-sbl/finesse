@@ -29,10 +29,10 @@ fun SearchScreen(u: Ui) {
     var page by remember { mutableStateOf(CatalogPage(emptyList())) }
     var busy by remember { mutableStateOf(false) }
     val filters=u.c.obj("searchFilters")
-    val aliases = u.c.obj("aliasTags")
+    val aliases = u.c.optJSONObject("aliasTags")
     val index = remember(u.library, aliases) {
         u.library.filter { !it.online }.map { song ->
-            val alias = aliases.optJSONObject(song.id)?.song()
+            val alias = aliases?.optJSONObject(song.id)?.song()
             val tags = listOfNotNull(song, alias).joinToString(" ") {
                 listOf(it.title, it.artist, it.album, it.path, it.albumArtist, it.genre, it.track.toString()).joinToString(" ")
             }
@@ -46,7 +46,7 @@ fun SearchScreen(u: Ui) {
                 fold(q).let { query ->
                     val terms = query.split(" ").filter { it.isNotBlank() }
                     index.asSequence().filter { (song, tags, _) ->
-                        terms.all { it in tags } && u.filterTrack(song, filters)
+                        terms.all { it in tags } && (filters.length() == 0 || u.filterTrack(song, filters))
                     }.sortedBy { (_, _, title) ->
                         when {
                             title == query -> 0

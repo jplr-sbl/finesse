@@ -22,16 +22,16 @@ private val stationNames = listOf("Deep cuts", "On repeat", "Fresh finds")
 fun Stations(u: Ui, local: List<Song>) {
     var mode by rememberSaveable { mutableStateOf(stationNames.first()) }
     var variation by rememberSaveable { mutableIntStateOf(0) }
-    val history = u.c.obj("history")
+    val history = u.c.optJSONObject("history")
     val day = LocalDate.now().toEpochDay()
     val tracks = remember(local, history, day, variation, mode) {
         val random = Random(day.toInt() * 31 + variation)
         val eligible = local.filter { it.available }.shuffled(random)
         val pool = when (mode) {
-            "On repeat" -> eligible.filter { history.obj(it.id).optInt("count") > 0 }
-                .sortedByDescending { history.obj(it.id).optInt("count") }.take(60)
+            "On repeat" -> eligible.filter { (history?.optJSONObject(it.id)?.optInt("count") ?: 0) > 0 }
+                .sortedByDescending { (history?.optJSONObject(it.id)?.optInt("count") ?: 0) }.take(60)
             "Fresh finds" -> eligible.sortedByDescending { it.added }.take(60)
-            else -> eligible.sortedBy { history.obj(it.id).optInt("count") }.take(60)
+            else -> eligible.sortedBy { (history?.optJSONObject(it.id)?.optInt("count") ?: 0) }.take(60)
         }
         val candidates = pool.shuffled(random).toMutableList()
         buildList {

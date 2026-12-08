@@ -43,7 +43,7 @@ fun NowPlaying(u:Ui) {
                 Pills(listOf("Queue","Lyrics"),pane){pane=it}
                 Box(Modifier.weight(1f)){
                     if(pane=="Queue")QueueScreen(u)
-                    else Column(Modifier.verticalScroll(rememberScrollState())){LyricsContent(u,song)}
+                    else LyricsContent(u, song, fullPage = true)
                 }
             }
         }
@@ -64,7 +64,7 @@ fun NowPlaying(u:Ui) {
         HorizontalPager(pager,Modifier.weight(1f),verticalAlignment=Alignment.Top) { page ->
             when(page){
                 0 -> NowPlayingArtwork(u)
-                1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) { LyricsContent(u,song) }
+                1 -> Box(Modifier.fillMaxSize().padding(12.dp)) { LyricsContent(u, song, fullPage = true) }
                 else -> QueueScreen(u)
             }
         }
