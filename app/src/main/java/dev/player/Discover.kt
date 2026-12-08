@@ -40,7 +40,7 @@ fun SearchScreen(u: Ui) {
         }
     }
     val local =
-        remember(u.library, q, aliases.toString(),filters.toString(),u.c.obj("history").toString()) {
+        remember(index, q, filters.toString(), u.c) {
             if (q.isEmpty() && filters.length()==0) emptyList()
             else
                 fold(q).let { query ->
