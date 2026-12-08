@@ -30,13 +30,31 @@ fun SearchScreen(u: Ui) {
     var busy by remember { mutableStateOf(false) }
     val filters=u.c.obj("searchFilters")
     val aliases = u.c.obj("aliasTags")
+    val index = remember(u.library, aliases) {
+        u.library.filter { !it.online }.map { song ->
+            val alias = aliases.optJSONObject(song.id)?.song()
+            val tags = listOfNotNull(song, alias).joinToString(" ") {
+                listOf(it.title, it.artist, it.album, it.path, it.albumArtist, it.genre, it.track.toString()).joinToString(" ")
+            }
+            Triple(song, fold(tags), fold(song.title))
+        }
+    }
     val local =
         remember(u.library, q, aliases.toString(),filters.toString(),u.c.obj("history").toString()) {
             if (q.isEmpty() && filters.length()==0) emptyList()
             else
-                u.library.filter {
-                    !it.online && u.filterTrack(it,filters) &&
-                        (it.matches(q) || aliases.optJSONObject(it.id)?.song()?.matches(q) == true)
+                fold(q).let { query ->
+                    val terms = query.split(" ").filter { it.isNotBlank() }
+                    index.asSequence().filter { (song, tags, _) ->
+                        terms.all { it in tags } && u.filterTrack(song, filters)
+                    }.sortedBy { (_, _, title) ->
+                        when {
+                            title == query -> 0
+                            title.startsWith(query) -> 1
+                            query in title -> 2
+                            else -> 3
+                        }
+                    }.map { it.first }.toList()
                 }
         }
     LaunchedEffect(q, online, u.c.str("jamendo")) {
@@ -94,6 +112,9 @@ fun SearchScreen(u: Ui) {
                     focusedBorderColor = LocalAccent.current, unfocusedBorderColor = Color.Transparent,
                     cursorColor = Ink,
                 ),
+                trailingIcon = {
+                    if (u.query.isNotEmpty()) TextButton({ u.query = "" }) { Text("Clear", color = Ink) }
+                },
                 leadingIcon = { Glyph("search", null, Modifier.size(20.dp),Ink) },
                 placeholder = { Text("Song, artist, album or filename") },
             )

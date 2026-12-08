@@ -296,7 +296,11 @@ fun QueueScreen(u: Ui) {
     val player = u.p ?: return
     val tick = u.ticker
     val count = player.mediaItemCount
-    val items = (0 until count).map { player.getMediaItemAt(it) }
+    val timeline = player.currentTimeline
+    val items = remember(timeline) { (0 until count).map { player.getMediaItemAt(it) } }
+    val currentIndex = player.currentMediaItemIndex
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     fun clear() {
         val old = items
         val start = player.currentMediaItemIndex
@@ -309,9 +313,22 @@ fun QueueScreen(u: Ui) {
             }
         }
     }
-    LazyColumn {
+    LazyColumn(state = listState) {
         item {
             Heading("Up next")
+            if (currentIndex in items.indices) {
+                val now = items[currentIndex].mediaMetadata
+                Line(now.title?.toString().orEmpty(), bold = true)
+                if (!player.shuffleModeEnabled) {
+                    Line("${count - currentIndex - 1} tracks after this one", color = Muted)
+                }
+                items.getOrNull(player.nextMediaItemIndex)?.mediaMetadata?.title?.let {
+                    Line("Next · $it", color = LocalAccent.current)
+                }
+                TextButton({ scope.launch { listState.scrollToItem(currentIndex + 1) } }) {
+                    Text("Jump to current track")
+                }
+            }
             TextButton({u.savedQueues()}){Text("Saved queues")}
             u.service?.let{svc-> Toggle("Allow autoplay this session",svc.sessionAutoplay){svc.sessionAutoplay=it}}
             if(u.p?.mediaItemCount==1) Hint("Add songs or let autoplay continue when this track ends.")

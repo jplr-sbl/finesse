@@ -14,7 +14,7 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-val homeShelves=listOf("Record shelf","Mix Builder","Quick shortcuts","Continue listening","Made for you","Weekly rewind","Discovery tools","Library shelves")
+val homeShelves=listOf("Record shelf","Instant stations","Mix Builder","Quick shortcuts","Continue listening","Made for you","Weekly rewind","Discovery tools","Library shelves")
 fun Ui.homeOrder():List<String> = (c.arr("homeOrder").strings()+homeShelves).filter{it in homeShelves}.distinct()
 
 fun Ui.homeEditor() {

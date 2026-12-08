@@ -25,8 +25,8 @@ fun Ui.openGroup(kind: String, key: String, label: String = key) {
 
 @Composable
 fun Home(u: Ui) {
-    val local = u.library.filter { !it.online }
-    val recent = local.sortedByDescending { it.added }.distinctBy { it.albumKey }
+    val local = remember(u.library) { u.library.filter { !it.online } }
+    val recent = remember(local) { local.sortedByDescending { it.added }.distinctBy { it.albumKey } }
     val hero = u.current ?: recent.firstOrNull()
     val progress by u.lib.progress.collectAsState()
     LazyColumn(
@@ -43,6 +43,7 @@ fun Home(u: Ui) {
         val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
         for(shelf in shown) when(shelf){
                 "Record shelf" -> item { RecordShelf(u,local) }
+        "Instant stations" -> item { Stations(u, local) }
         "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
         "Weekly rewind" -> item { Column { WeeklyShelf(u) } }
         "Quick shortcuts" -> item {

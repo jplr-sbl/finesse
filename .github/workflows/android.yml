@@ -46,7 +46,7 @@ jobs:
           name: Player-interface
           path: interface-previews/
       - name: Stage tested APK for release signing
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 2.1 visual redesign'
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 2.2 stations and search'
         run: |
           mkdir -p .release
           cp app/build/outputs/apk/standalone/app-standalone-unsigned.apk .release/Player-unsigned.apk
