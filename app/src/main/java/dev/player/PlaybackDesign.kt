@@ -119,20 +119,22 @@ fun SleeveStage(song: Song, maxSize: Int, tint: Color, playing: Boolean) {
             }
         }
         Crossfade(song, animationSpec = tween(340), label = "New track") { current ->
-            Box(Modifier.fillMaxHeight(.92f).aspectRatio(1f).graphicsLayer {
+            val side = if (angle < 90f) Modifier.fillMaxHeight(.92f).aspectRatio(1f)
+                else Modifier.fillMaxWidth(.88f).fillMaxHeight(.92f)
+            Box(side.graphicsLayer {
                 cameraDistance = 14f * density
                 rotationY = if (angle < 90f) angle else angle - 180f
                 scaleX = lift
                 scaleY = lift
             }.shadow(12.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) {
                 if (angle < 90f) Cover(current, Modifier.fillMaxSize(), 820, 12)
-                else Column(Modifier.fillMaxSize().background(Paper).padding(14.dp).verticalScroll(rememberScrollState())) {
+                else Column(Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 9.dp)) {
                     Caps("Album", color = Ink)
                     Text(current.album.ifBlank { current.title }, fontWeight = FontWeight.Bold,
                         fontSize = 20.sp, lineHeight = 22.sp, color = Ink)
                     Text(current.artist, color = Ink, fontSize = 14.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(listOf(current.genre, current.year, current.mime.substringAfter('/'), stamp(current.duration))
+                    Spacer(Modifier.height(4.dp))
+                    Text(listOf(current.genre, current.year, current.mime.substringAfter('/').uppercase(), stamp(current.duration))
                         .filter { it.isNotBlank() }.joinToString("  ·  "), fontSize = 13.sp, color = Ink)
                 }
             }
