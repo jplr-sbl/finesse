@@ -117,7 +117,7 @@ fun SleeveStage(song: Song, maxSize: Int, tint: Color, playing: Boolean) {
                 drawCircle(accent.copy(alpha = .26f), size.height * (.47f + i * .032f), center, style = Stroke(1.dp.toPx()))
             }
         }
-        Crossfade(song, tween(340), label = "New track") { current ->
+        Crossfade(song, animationSpec = tween(340), label = "New track") { current ->
             Box(Modifier.fillMaxHeight(.92f).aspectRatio(1f).graphicsLayer {
                 cameraDistance = 14f * density
                 rotationY = if (angle < 90f) angle else angle - 180f
