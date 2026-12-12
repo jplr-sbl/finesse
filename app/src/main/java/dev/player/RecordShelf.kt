@@ -111,13 +111,11 @@ fun RecordShelf(u: Ui, library: List<Song>) {
 @Composable
 fun BrowseTile(title: String, modifier: Modifier, color: Color, open: () -> Unit) {
     val variant = listOf("Albums", "Artists", "Genres", "Folders").indexOf(title).coerceAtLeast(0)
-    Box(modifier.height(123.dp).consoleSurface().clickable(onClick = open)) {
+    Box(modifier.height(86.dp).clickable(onClick=open)) {
         val icon = listOf("disk","artist","lists","folder")[variant]
-        Box(Modifier.align(Alignment.BottomEnd).offset(9.dp, 14.dp).graphicsLayer { rotationZ = -14f }
-            .size(92.dp).background(color, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-            Glyph(icon, null, Modifier.size(55.dp), Ink)
-        }
-        Text(title, Modifier.padding(13.dp), fontFamily = DisplayFace, fontWeight = FontWeight.Bold,
+        Glyph(icon,null,Modifier.align(Alignment.TopStart).padding(top=9.dp).size(25.dp),color)
+        HorizontalDivider(Modifier.align(Alignment.BottomStart),color=Edge)
+        Text(title, Modifier.align(Alignment.BottomStart).padding(bottom=10.dp), fontFamily = DisplayFace, fontWeight = FontWeight.Bold,
             fontSize = 18.sp, color = Paper)
     }
 }

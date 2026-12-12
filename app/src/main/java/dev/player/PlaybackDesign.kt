@@ -58,10 +58,10 @@ fun PulseBars(active: Boolean, tint: Color, modifier: Modifier) {
 fun TouchControl(icon: String, label: String, color: Color, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .78f else 1f, spring(.52f, 580f), label = "Press")
+    val scale by animateFloatAsState(if (pressed) .88f else 1f, spring(.52f, 580f), label = "Press")
     val tint by animateColorAsState(color, label = "Control state")
     IconButton(onClick, interactionSource = source) {
-        Glyph(icon, label, Modifier.size(24.dp).scale(scale), tint)
+        Glyph(icon, label, Modifier.size(if(icon=="prev" || icon=="next") 31.dp else 23.dp).scale(scale), tint)
     }
 }
 
@@ -73,9 +73,9 @@ fun LibraryHeart(u: Ui, song: Song) {
     IconButton({
         feedback.performHapticFeedback(HapticFeedbackType.LongPress)
         u.lib.toggle("favorites", song.id)
-    }, Modifier.background(if (liked) LocalAccent.current else LocalPanel.current, CircleShape)) {
+    }) {
         Glyph(if (liked) "heart" else "outlineHeart", if (liked) "Unlike" else "Like",
-            Modifier.size(26.dp).scale(size), if (liked) Ink else Paper)
+            Modifier.size(26.dp).scale(size), if (liked) LocalAccent.current else Paper)
     }
 }
 
@@ -93,17 +93,17 @@ fun PlayerDock(u: Ui) {
             drawLine(Edge, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
             if (active >= 0) {
                 val w = size.width / tabs.size
-                drawLine(accent, Offset(w * (position + .38f), 0f), Offset(w * (position + .62f), 0f), 4.dp.toPx())
+                drawLine(accent, Offset(w * (position + .42f), 0f), Offset(w * (position + .58f), 0f), 2.dp.toPx())
             }
         }
         Row(Modifier.fillMaxWidth()) {
             tabs.forEach { title ->
                 val on = current == title
-                val color by animateColorAsState(if (on) accent else Muted, label = "Dock color")
+                val color by animateColorAsState(if (on) Paper else Muted, label = "Dock color")
                 Column(Modifier.weight(1f).semantics { selected = on }
                     .clickable(role = Role.Tab) { u.tab(title) }.padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Glyph(icons.getValue(title), null, Modifier.size(22.dp), color)
+                    Glyph(icons.getValue(title), null, Modifier.size(24.dp), color)
                     Text(if(title=="Home") "Listen" else title, fontFamily = DisplayFace, fontSize = 12.sp, color = color, maxLines = 1)
                 }
             }

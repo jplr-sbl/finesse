@@ -1,6 +1,7 @@
 package dev.player
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -126,14 +127,14 @@ fun SearchScreen(u: Ui) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Text("Online", color = Muted, fontSize = 14.sp)
-                Switch(online, { u.lib.set("online", it) }, Modifier.padding(start = 8.dp))
+                Box(Modifier.padding(start=8.dp).heightIn(min=48.dp).semantics { contentDescription="Online search" }.toggleable(online,role=androidx.compose.ui.semantics.Role.Switch) { u.lib.set("online",it) },contentAlignment=Alignment.Center) { SwitchMark(online) }
             }
         }
         if (q.isEmpty() && filters.length()==0)
             item {
                 Heading("Browse your music", Modifier.padding(vertical = 12.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    val swatches=listOf(LocalAccent.current,Color(0xffd2bc99),Color(0xffb5bda6),Color(0xffacaeca))
+                    val swatches=List(4){Paper}
                     listOf("Albums","Artists","Genres","Folders").chunked(2).forEachIndexed { row,pair ->
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             pair.forEachIndexed { col,name ->
@@ -462,7 +463,7 @@ fun Ui.corrections(s: Song, r: ResultTrack) {
             lib.mapSet("aliasTags", s.id, r.song.json())
             dialog = null
             say("Saved in Player")
-        }) {
+        }, shape = Round) {
             Text("Save selected changes")
         }
     }

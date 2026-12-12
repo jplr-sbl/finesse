@@ -48,7 +48,7 @@ fun Ui.smartPlaylist(id: String? = null) {
             val key = id ?: lib.playlist(name.trim(), emptyList())
             lib.updateList(key) { it.put("name", name.trim()); it.put("rule", JSONObject().put("query",query.trim()).put("days",days).put("limit",limit)) }
             openGroup("Playlist",key,name.trim())
-        }, enabled=name.isNotBlank()) { Text("Save smart playlist") }
+        }, enabled=name.isNotBlank(), shape = Round) { Text("Save smart playlist") }
     }
 }
 
@@ -145,7 +145,7 @@ fun Cleanup(u: Ui) {
                     })
                 }
                 if(chosen.size==1) Action("Title",{u.ask("Set title"){ val entry=u.c.obj("edits").obj(chosen.first());entry.put("title",it);u.lib.mapSet("edits",chosen.first(),entry);chosen.clear() }})
-            } }) { Text("Edit selected · ${chosen.size}") }
+            } }, shape = Round) { Text("Edit selected · ${chosen.size}") }
             if(clusters.isEmpty())Hint("No matches in this category.")
         }
         items(clusters) { cluster ->

@@ -187,7 +187,7 @@ fun Ui.chooseBackup(){
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){lib.applyBackup(saved,playlists=selections.first,favorites=selections.second,appearance=selections.third)}
                         say("Selected backup items merged")
                     }
-                },enabled=lists||favorites||appearance){Text("Merge selected")}
+                },enabled=lists||favorites||appearance, shape = Round){Text("Merge selected")}
                 Action("Replace Player data",{
                     menu("Replace Player data?"){
                         Hint("This replaces your Player preferences, playlists and favorites with the backup.")

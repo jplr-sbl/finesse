@@ -536,7 +536,7 @@ fun LibraryScreen(u: Ui) {
                         .filter { it.isNotBlank() }.joinToString(" · "), color = Paper, fontSize = 13.sp)
                     Button({ u.playOrdered(album.filter { it.available }) }, enabled = album.any { it.available },
                         colors = ButtonDefaults.buttonColors(containerColor = LocalAccent.current, contentColor = Ink),
-                        contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Play album") }
+                        contentPadding = PaddingValues(horizontal = 14.dp), shape = Round) { Text("Play album") }
                 }
             }
             }
@@ -556,7 +556,7 @@ fun LibraryScreen(u: Ui) {
                     if (local.isEmpty()) "Add a music folder to fill your library."
                     else "No tracks in this collection yet."
                 )
-                if (local.isEmpty()) Button({ u.pickFolder() }) { Text("Choose folder") }
+                if (local.isEmpty()) Button({ u.pickFolder() }, shape = Round) { Text("Choose folder") }
             }
 
         if (groupMode && kind == "Albums" && u.c.optBoolean("grid", true))

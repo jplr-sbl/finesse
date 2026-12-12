@@ -33,7 +33,7 @@ private fun Ui.editMode(existing: String?) {
             }) }
         } })
         if(source.isNotEmpty())Hint("Playlist: "+playlists.obj(source).str("name"))
-        Button({ saveMode(existing,name,query,source);listeningModes() },enabled=name.isNotBlank()) { Text("Save current look and EQ") }
+        Button({ saveMode(existing,name,query,source);listeningModes() },enabled=name.isNotBlank(), shape = Round) { Text("Save current look and EQ") }
         if(existing!=null) Action("Remove mode",{ lib.mapSet("modes",existing,null);listeningModes() })
     }
 }

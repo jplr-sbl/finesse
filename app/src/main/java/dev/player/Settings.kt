@@ -1,6 +1,12 @@
 package dev.player
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.geometry.Offset
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -14,12 +20,21 @@ import org.json.*
 
 @Composable
 fun Toggle(name: String, value: Boolean, set: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { set(!value) }.padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, Modifier.weight(1f).padding(end = 8.dp), fontSize = 15.sp)
-        Switch(value, set,colors=SwitchDefaults.colors(checkedTrackColor=LocalAccent.current,checkedThumbColor=Ink,uncheckedTrackColor=Panel,uncheckedThumbColor=Muted))
+    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).toggleable(value,role=Role.Switch,onValueChange=set),
+        verticalAlignment=Alignment.CenterVertically) {
+        Text(name,Modifier.weight(1f).padding(end=12.dp),fontSize=15.sp)
+        SwitchMark(value)
+    }
+}
+
+@Composable
+fun SwitchMark(value:Boolean){
+    val progress by animateFloatAsState(if(value)1f else 0f,label="Switch position")
+    val track by animateColorAsState(if(value) LocalAccent.current else androidx.compose.ui.graphics.Color(0xff414650),label="Switch track")
+    Canvas(Modifier.size(40.dp,24.dp)){
+        val r=size.height/2
+        drawRoundRect(track,cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
+        drawCircle(if(value) Ink else Paper,r-3.dp.toPx(),Offset(r+progress*(size.width-2*r),r))
     }
 }
 
@@ -52,22 +67,21 @@ fun Settings(u: Ui) {
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Playback") }
     val groups = listOf("Playback", "Appearance", "Folders", "Online", "Backup")
     Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            groups.take(3).forEach { group ->
-                TextButton({ section = group }, Modifier.weight(if(group=="Appearance")1.32f else 1f),
-                    colors = ButtonDefaults.textButtonColors(containerColor = if(section==group) Paper else LocalPanel.current,
-                        contentColor = if(section==group) Ink else Paper), contentPadding = PaddingValues(2.dp)) {
-                    Text(group, fontSize = 13.sp)
+        groups.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(16.dp)){
+                row.forEach { group ->
+                    Column(Modifier.clickable { section=group }.heightIn(min=44.dp),
+                        verticalArrangement=Arrangement.Center) {
+                        Text(group,fontSize=14.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,
+                            color=if(section==group) Paper else Muted)
+                        Box(Modifier.padding(top=5.dp).width(24.dp).height(2.dp).background(
+                            if(section==group)LocalAccent.current else androidx.compose.ui.graphics.Color.Transparent))
+                    }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            groups.drop(3).forEach { group ->
-                TextButton({ section = group }, Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(containerColor = if(section==group) Paper else LocalPanel.current,
-                        contentColor = if(section==group) Ink else Paper)) { Text(group) }
-            }
-        }
+        HorizontalDivider(color=Edge)
+        Spacer(Modifier.height(10.dp))
         key(section) {
         LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -339,7 +353,7 @@ fun Settings(u: Ui) {
                         Button({
                             u.lib.set("jamendo", key.trim())
                             u.dialog = null
-                        }) {
+                        }, shape = Round) {
                             Text("Save")
                         }
                         Action(

@@ -116,7 +116,8 @@ fun NowPlayingArtwork(u: Ui) {
         val next = player.nextMediaItemIndex
         if (next in 0 until player.mediaItemCount) {
             val upcoming = player.getMediaItemAt(next)
-            Row(Modifier.fillMaxWidth().background(LocalPanel.current, Round)
+            HorizontalDivider(color=Edge)
+            Row(Modifier.fillMaxWidth()
                 .clickable { u.nav(Page("Queue")) }.padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Cover(u.find(upcoming.mediaId), Modifier.size(44.dp))
@@ -134,7 +135,7 @@ fun NowPlayingArtwork(u: Ui) {
             val buttons =
                 u.c.arr("shortcuts").strings().ifEmpty { listOf("Playlist", "Details", "Tools") }
             buttons.forEach { label ->
-                FilledTonalButton({
+                TextButton({
                     when (label) {
                         "Queue" -> u.nav(Page("Queue"))
                         "Lyrics" -> u.lyrics(s)

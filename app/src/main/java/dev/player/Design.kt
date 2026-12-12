@@ -1,6 +1,11 @@
 package dev.player
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
@@ -27,21 +32,21 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-val Paper = Color(0xfffafafa)
-val Muted = Color(0xffb1b1b6)
-val Panel = Color(0xff19191b)
+val Paper = Color(0xfff3f5f8)
+val Muted = Color(0xffa3aab4)
+val Panel = Color(0xff1a1d22)
 val Peach = Color(0xffffb583)
-val Bg = Color(0xff060606)
-val Ink = Color(0xff101011)
+val Bg = Color(0xff090a0c)
+val Ink = Color(0xff0b0e12)
 val Round = RoundedCornerShape(7.dp)
 val accents =
     listOf(
-        Color(0xfffff087),
-        Color(0xffb3ce95),
-        Color(0xffaac3ee),
-        Color(0xffe9aac0),
-        Color(0xffe8c267),
-        Color(0xff81cfc3),
+        Color(0xff8dbaff),
+        Color(0xff96d5bd),
+        Color(0xffe1e6eb),
+        Color(0xffff9a91),
+        Color(0xffe3bd88),
+        Color(0xffbbb1ef),
     )
 val LocalAccent = staticCompositionLocalOf { accents.first() }
 val LocalCorners = staticCompositionLocalOf { 12 }
@@ -181,16 +186,36 @@ fun Line(s: String, mod: Modifier = Modifier, color: Color = Paper, bold: Boolea
     )
 }
 
+private val strokes = mapOf(
+    "home" to "M3 10L12 2.8L21 10V21H15V14H9V21H3Z",
+    "library" to "M4 4V20M9 4V20M14 5L20 20",
+    "stats" to "M4 19V13M10 19V4M16 19V9M21 19V15",
+    "search" to "M16 16L21 21M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5",
+    "history" to "M3 4V9H8M3 9A9 9 0 1 1 4 16M12 7V12L15 14",
+    "queue" to "M3 5H21M3 11H14M3 17H10M16 14V21L21 17.5Z",
+    "settings" to "M3 7H7M13 7H21M3 17H12M18 17H21M13 7A3 3 0 1 1 7 7A3 3 0 1 1 13 7M18 17A3 3 0 1 1 12 17A3 3 0 1 1 18 17",
+    "plus" to "M4 12H20M12 4V20",
+    "down" to "M5 9L12 16L19 9",
+    "up" to "M5 15L12 8L19 15",
+    "back" to "M19 12H4M11 5L4 12L11 19",
+    "repeat" to "M3 12V9Q3 6 6 6H20L17 3M20 6L17 9M21 12V15Q21 18 18 18H4L7 15M4 18L7 21",
+    "shuffle" to "M3 6H5C11 6 13 18 19 18H21M18 15L21 18L18 21M3 18C6 18 8 17 10 14M14 9Q16 6 19 6H21M18 3L21 6L18 9",
+    "artist" to "M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21Q4 14 12 14Q20 14 20 21Z",
+    "folder" to "M2 5H9L12 8H22V20H2Z",
+    "lists" to "M3 5H13M3 11H11M3 17H8M16 17V4L21 6M16 17A3 3 0 1 1 10 17A3 3 0 1 1 16 17",
+    "disk" to "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M14 12A2 2 0 1 1 10 12A2 2 0 1 1 14 12M6 12Q6 7 11 6",
+    "outlineHeart" to "M12 21L3 12C-2 4 7 0 12 6C17 0 26 4 21 12Z"
+)
 private val paths =
     mapOf(
         "stats" to "M3 12h4v9H3zM10 3h4v18h-4zM17 8h4v13h-4z",
         "history" to "M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-2-5l-3 3h7V3l-2.5 2.5A10 10 0 0 0 12 2zM11 7v6l5 3 1-2-4-2V7z",
         "artist" to "M12 2a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM2 22v-3q0-5 10-5t10 5v3z",
         "outlineHeart" to "M12 21L3 12C-2 4 7 0 12 6c5-6 14-2 9 6zM12 18L5 11C1 5 8 3 12 9C16 3 23 5 19 11z",
-        "play" to "M8 5v14l11-7z",
-        "pause" to "M6 5h4v14H6zM14 5h4v14h-4z",
-        "next" to "M5 5v14l10-7zM16 5h3v14h-3z",
-        "prev" to "M19 5v14L9 12zM5 5h3v14H5z",
+        "play" to "M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z",
+        "pause" to "M5 4H10V20H5ZM14 4H19V20H14Z",
+        "next" to "M3 5L12 12L3 19ZM12 5L21 12L12 19Z",
+        "prev" to "M21 5L12 12L21 19ZM12 5L3 12L12 19Z",
         "back" to "M20 11H8l5-5-1.5-1.5L4 12l7.5 7.5L13 18l-5-5h12z",
         "home" to "M3 10l9-8 9 8v11h-6v-7H9v7H3z",
         "library" to "M3 4h3v16H3zM8 4h3v16H8zM13 5l3-1 5 15-3 1z",
@@ -219,7 +244,7 @@ fun Glyph(icon: String, label: String?, mod: Modifier = Modifier, color: Color =
     val vector =
         remember(icon) {
             androidx.core.graphics.PathParser.createPathFromPathData(
-                    paths[icon] ?: paths.getValue("disk")
+                    strokes[icon] ?: paths[icon] ?: paths.getValue("disk")
                 )!!
                 .asComposePath()
                 .apply { fillType = PathFillType.EvenOdd }
@@ -230,7 +255,15 @@ fun Glyph(icon: String, label: String?, mod: Modifier = Modifier, color: Color =
         with(drawContext.canvas) {
             save()
             scale(size.width / 24f, size.height / 24f)
-            drawPath(vector, Paint().apply { this.color = color })
+            drawPath(vector, Paint().apply {
+                this.color = color
+                if (icon in strokes) {
+                    style = PaintingStyle.Stroke
+                    strokeWidth = if(icon=="stats" || icon=="library") 2.4f else 1.75f
+                    strokeCap = StrokeCap.Round
+                    strokeJoin = StrokeJoin.Round
+                }
+            })
             restore()
         }
     }
@@ -246,9 +279,12 @@ fun Tool(icon: String, label: String, onClick: () -> Unit, tint: Color = Paper) 
 
 @Composable
 fun BigPlay(playing: Boolean, onClick: () -> Unit, diameter: Int = 58) {
-    val radius by animateDpAsState(if (playing) 19.dp else 40.dp, spring(.54f, 380f), label = "Transport shape")
-    val fill by animateColorAsState(if (playing) Paper else LocalAccent.current, label = "Transport fill")
-    IconButton(onClick, Modifier.size(diameter.dp).background(fill, RoundedCornerShape(radius))) {
+    val presses = remember { MutableInteractionSource() }
+    val pressed by presses.collectIsPressedAsState()
+    val zoom by animateFloatAsState(if(pressed) .91f else 1f, spring(.78f,650f),label="Transport press")
+    val fill by animateColorAsState(if(pressed) LocalAccent.current else Paper,label="Transport tone")
+    IconButton(onClick, Modifier.size(diameter.dp).scale(zoom).background(fill,CircleShape),
+        interactionSource=presses) {
         Glyph(
             if (playing) "pause" else "play",
             if (playing) "Pause" else "Play",
@@ -260,25 +296,17 @@ fun BigPlay(playing: Boolean, onClick: () -> Unit, diameter: Int = 58) {
 
 @Composable
 fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(15.dp)) {
         items.forEach { v ->
             val on = v == selected
-            val fill by animateColorAsState(if (on) Paper else LocalPanel.current, label = "Selection")
-            Surface(
-                onClick = { action(v) },
-                shape = CircleShape,
-                color = fill,
-            ) {
-                Text(
-                    v,
-                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    fontSize = 13.sp,
-                    color = if (on) Ink else Paper,
-                    fontWeight = FontWeight.Medium,
-                )
+            val tint by animateColorAsState(if(on) Paper else Muted,label="Tab text")
+            val length by animateFloatAsState(if(on) 1f else 0f,label="Tab line")
+            val accent = LocalAccent.current
+            Box(Modifier.heightIn(min=48.dp).widthIn(min=32.dp).semantics { this.selected = on }
+                .clickable(role=Role.Tab) { action(v) }.drawBehind {
+                    drawLine(accent,Offset(0f,size.height-3.dp.toPx()),Offset(size.width*length,size.height-3.dp.toPx()),2.dp.toPx())
+                }.padding(horizontal=2.dp),contentAlignment=Alignment.Center) {
+                Text(v,fontSize=14.sp,color=tint,fontWeight=FontWeight.Bold)
             }
         }
     }

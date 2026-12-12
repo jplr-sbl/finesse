@@ -195,8 +195,7 @@ class Ui(
                         accept(value.trim())
                     }
                 },
-                Modifier.fillMaxWidth().padding(top = 10.dp),
-            ) {
+                Modifier.fillMaxWidth().padding(top = 10.dp), shape = Round) {
                 Text("Save")
             }
         }
@@ -431,13 +430,13 @@ fun App(activity: MainActivity, lib: Library) {
                     background = bg,
                     surface = panel,
                     onSurface = Paper,
-                    secondary = accent,
+                    secondary = Paper,
                     onSecondary=Ink, tertiary=Paper, onTertiary=Ink,
                     primaryContainer=accent, onPrimaryContainer=Ink,
                     secondaryContainer=panel, onSecondaryContainer=Paper,
-                    surfaceVariant=Color(0xff272727), onSurfaceVariant=Muted,
-                    surfaceContainer=panel,surfaceContainerHigh=Color(0xff292929),
-                    surfaceContainerHighest=Color(0xff343434), outline=Color(0xff686868),
+                    surfaceVariant=Color(0xff252a32), onSurfaceVariant=Muted,
+                    surfaceContainer=panel,surfaceContainerHigh=Color(0xff23272d),
+                    surfaceContainerHighest=Color(0xff313740), outline=Color(0xff626976),
                     surfaceTint=Color.Transparent,
                 )
         ) {

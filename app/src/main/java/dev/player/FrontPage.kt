@@ -25,7 +25,7 @@ fun WelcomeLibrary(u: Ui, progress: String) {
         Heading("Your music, on this device")
         Hint("Choose a folder on your phone or SD card. Player reads your tracks and artwork directly from it.")
         if (progress.isBlank()) {
-            Button({ u.pickFolder() }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Button({ u.pickFolder() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = Round) {
                 Glyph("folder", null, Modifier.size(20.dp), Ink)
                 Spacer(Modifier.width(10.dp))
                 Text("Choose music folder")
@@ -88,7 +88,7 @@ fun StationPage(u: Ui) {
             Heading(u.page.label)
             Line("${trackCount(tracks.size)} · ${stamp(tracks.sumOf { it.duration })}", color = Muted)
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                Button({ u.playOrdered(tracks) }) { Text("Play") }
+                Button({ u.playOrdered(tracks) }, shape = Round) { Text("Play") }
                 TextButton({ u.queue(tracks, true) }) { Text("Play next") }
                 TextButton({
                     u.ask("Save playlist", u.page.label) { name ->
