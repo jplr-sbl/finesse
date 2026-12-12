@@ -133,7 +133,7 @@ fun SearchScreen(u: Ui) {
             item {
                 Heading("Browse your music", Modifier.padding(vertical = 12.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    val swatches=listOf(LocalAccent.current,Color(0xffb098ff),Color(0xffff986b),Color(0xff7ce5ab))
+                    val swatches=listOf(LocalAccent.current,Color(0xffd2bc99),Color(0xffb5bda6),Color(0xffacaeca))
                     listOf("Albums","Artists","Genres","Folders").chunked(2).forEachIndexed { row,pair ->
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             pair.forEachIndexed { col,name ->

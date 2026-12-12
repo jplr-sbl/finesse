@@ -32,11 +32,11 @@ fun NowPlayingArtwork(u: Ui) {
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
     val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 402).coerceAtLeast(168))
+    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 415).coerceAtLeast(168))
     Column(
         Modifier.fillMaxSize()
             .padding(top = 6.dp)
-            .verticalScroll(rememberScrollState()).padding(horizontal=10.dp),
+            .verticalScroll(rememberScrollState()).padding(horizontal=3.dp),
         verticalArrangement = Arrangement.spacedBy(if (studio) 4.dp else 6.dp),
     ) {
         val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
@@ -47,13 +47,13 @@ fun NowPlayingArtwork(u: Ui) {
         if(!controlsFirst) artwork()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(s.title,fontFamily=DisplayFace,color=Paper,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,fontSize=26.sp,lineHeight=29.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
+                Text(s.title,fontFamily=DisplayFace,color=Paper,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,fontSize=28.sp,lineHeight=31.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
                 Text(
                     s.artist.ifBlank { "Unknown artist" },
                     Modifier.clickable {
                         u.openGroup("Artists", s.artist, s.artist.ifBlank { "Unknown artist" })
                     },
-                    color = LocalAccent.current,
+                    color = Paper,
                     fontSize = 16.sp, maxLines = 1,
                 )
                 Text(
@@ -118,7 +118,7 @@ fun NowPlayingArtwork(u: Ui) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val buttons =
-                u.c.arr("shortcuts").strings().ifEmpty { listOf("Tools", "Playlist", "Details") }
+                u.c.arr("shortcuts").strings().ifEmpty { listOf("Playlist", "Details", "Tools") }
             buttons.forEach { label ->
                 FilledTonalButton({
                     when (label) {
@@ -129,7 +129,7 @@ fun NowPlayingArtwork(u: Ui) {
                         "Playlist" -> u.chooseList(listOf(s.id))
                     }
                 }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                    Text(label, fontSize = 13.sp)
+                    Text(if(label=="Playlist") "+ Playlist" else label, fontSize = 13.sp)
                 }
             }
 

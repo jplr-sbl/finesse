@@ -55,14 +55,13 @@ fun NowPlaying(u:Ui) {
     val pager=rememberPagerState { pages.size }
     val scope=rememberCoroutineScope()
     Column(Modifier.fillMaxSize()){
-        Row(Modifier.fillMaxWidth().padding(bottom = 5.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 9.dp).background(LocalPanel.current, androidx.compose.foundation.shape.CircleShape).padding(3.dp)) {
             pages.forEachIndexed { index, title ->
                 val selected = pager.currentPage == index
-                Column(Modifier.weight(1f).clickable { scope.launch { pager.animateScrollToPage(index) } },
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(title, Modifier.padding(vertical = 9.dp), color = if (selected) LocalAccent.current else Muted,
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = DisplayFace)
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) LocalAccent.current else Edge))
+                Box(Modifier.weight(1f).background(if(selected) Paper else Color.Transparent, androidx.compose.foundation.shape.CircleShape)
+                    .clickable { scope.launch { pager.animateScrollToPage(index) } }.padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(title, color = if (selected) Ink else Muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }

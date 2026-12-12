@@ -17,19 +17,19 @@ import kotlin.math.*
 import kotlinx.coroutines.delay
 
 val DisplayFace = FontFamily(Font(R.font.space_display, FontWeight.Bold))
-val Edge = Color(0xff263239)
-val Frame = CutCornerShape(topEnd = 18.dp, bottomStart = 18.dp)
+val Edge = Color(0xff3c3934)
+val Frame = RoundedCornerShape(17.dp)
 
 fun Modifier.consoleSurface() = clip(Frame).background(Panel).border(1.dp, Edge, Frame)
 
 @Composable
 fun SignalMark(accent: Color) {
     Canvas(Modifier.size(28.dp)) {
-        val unit = size.width / 24f
-        repeat(3) { n ->
-            val x = (2 + 7 * n) * unit
-            drawLine(accent, Offset(x, 19 * unit), Offset(x + 6 * unit, 5 * unit), 3.7f * unit)
-        }
+        val r = size.minDimension / 2
+        drawCircle(accent, r)
+        drawCircle(Ink, r * .72f, style = Stroke(1.dp.toPx()))
+        drawCircle(Ink, r * .36f)
+        drawCircle(accent, r * .105f)
     }
 }
 

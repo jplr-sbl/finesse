@@ -480,15 +480,15 @@ fun LibraryScreen(u: Ui) {
         if (!sub) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    Pills(listOf("Songs", "Albums", "Artists"), u.group) { u.group = it }
+                    Pills(categories, u.group) { u.group = it }
                 }
-                Tool("down", "All library views", {
+                TextButton({
                     u.menu("Library views") {
                         categories.forEach { view ->
                             Action(view, { u.group = view; u.dialog = null })
                         }
                     }
-                })
+                }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("All views") }
             }
             if (u.group !in listOf("Songs", "Albums", "Artists")) Heading(u.group)
         }

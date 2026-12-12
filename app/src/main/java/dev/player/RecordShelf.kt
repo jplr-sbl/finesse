@@ -3,7 +3,7 @@ package dev.player
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
@@ -58,8 +58,11 @@ fun RecordShelf(u: Ui, library: List<Song>) {
     val first = album.first()
     val ordered = remember(album) { album.sortedWith(compareBy({ it.disc }, { it.track }, { it.title })) }
     Box(Modifier.fillMaxWidth().heightIn(max = 284.dp).aspectRatio(1.62f)) {
-        SignalField(Modifier.matchParentSize(), LocalAccent.current, pager.currentPage) {
-            pager.currentPageOffsetFraction * 2f
+        if (albums.size == 1) Canvas(Modifier.matchParentSize()) {
+            val r = size.height * .48f
+            repeat(28) { i ->
+                drawCircle(Edge, r * (1f + i * .018f), style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
+            }
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val side = minOf(maxHeight, maxWidth * .63f)
@@ -90,13 +93,17 @@ fun RecordShelf(u: Ui, library: List<Song>) {
             Line(first.albumArtist.ifBlank { first.artist }.ifBlank { "Unknown artist" }, color = Muted)
         }
         Tool("queue", "Queue album", { u.queue(ordered) })
-        IconButton({ u.playOrdered(ordered) }, Modifier.background(LocalAccent.current, CutCornerShape(10.dp))) {
+        IconButton({ u.playOrdered(ordered) }, Modifier.background(LocalAccent.current, CircleShape)) {
             Glyph("play", "Play album", Modifier.size(27.dp), Ink)
         }
     }
-    if (albums.size > 1) Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        repeat(albums.size) { index ->
-            Box(Modifier.weight(1f).height(3.dp).background(if (index == pager.currentPage) LocalAccent.current else Edge))
+    if (albums.size > 1) {
+        val accent = LocalAccent.current
+        Canvas(Modifier.fillMaxWidth().padding(top = 12.dp).height(3.dp)) {
+            drawRect(Edge)
+            val w = maxOf(size.width / albums.size, 14.dp.toPx())
+            val p = ((pager.currentPage + pager.currentPageOffsetFraction) / (albums.size - 1)).coerceIn(0f,1f)
+            drawRect(accent, androidx.compose.ui.geometry.Offset((size.width-w)*p,0f), androidx.compose.ui.geometry.Size(w,size.height))
         }
     }
 }
@@ -105,7 +112,11 @@ fun RecordShelf(u: Ui, library: List<Song>) {
 fun BrowseTile(title: String, modifier: Modifier, color: Color, open: () -> Unit) {
     val variant = listOf("Albums", "Artists", "Genres", "Folders").indexOf(title).coerceAtLeast(0)
     Box(modifier.height(123.dp).consoleSurface().clickable(onClick = open)) {
-        SignalField(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(77.dp), color, variant)
+        val icon = listOf("disk","artist","lists","folder")[variant]
+        Box(Modifier.align(Alignment.BottomEnd).offset(9.dp, 14.dp).graphicsLayer { rotationZ = -14f }
+            .size(92.dp).background(color, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+            Glyph(icon, null, Modifier.size(55.dp), Ink)
+        }
         Text(title, Modifier.padding(13.dp), fontFamily = DisplayFace, fontWeight = FontWeight.Bold,
             fontSize = 18.sp, color = Paper)
     }

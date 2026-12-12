@@ -52,17 +52,21 @@ fun Settings(u: Ui) {
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Playback") }
     val groups = listOf("Playback", "Appearance", "Folders", "Online", "Backup")
     Column {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).background(LocalPanel.current, Round)
-            .clickable {
-                u.menu("Settings sections") {
-                    groups.forEach { group ->
-                        Action(group, { section = group; u.dialog = null })
-                    }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            groups.take(3).forEach { group ->
+                TextButton({ section = group }, Modifier.weight(if(group=="Appearance")1.32f else 1f),
+                    colors = ButtonDefaults.textButtonColors(containerColor = if(section==group) Paper else LocalPanel.current,
+                        contentColor = if(section==group) Ink else Paper), contentPadding = PaddingValues(2.dp)) {
+                    Text(group, fontSize = 13.sp)
                 }
-            }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glyph("settings", null, Modifier.size(22.dp), LocalAccent.current)
-            Text(section, Modifier.weight(1f).padding(horizontal = 12.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            Glyph("down", "Choose settings section", Modifier.size(20.dp), Paper)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            groups.drop(3).forEach { group ->
+                TextButton({ section = group }, Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(containerColor = if(section==group) Paper else LocalPanel.current,
+                        contentColor = if(section==group) Ink else Paper)) { Text(group) }
+            }
         }
         key(section) {
         LazyColumn(
@@ -72,7 +76,6 @@ fun Settings(u: Ui) {
         if (section == "Playback") item {
             Heading("Listening", Modifier.padding(bottom = 8.dp))
             Action("Listening modes",{u.listeningModes()},c.str("activeMode"))
-            Action("Library cleanup",{u.nav(Page("Library cleanup"))})
             AudioPreferences(u)
             Action("Bluetooth profiles",{u.outputSettings()})
             Action("Missing-folder recovery",{u.missingFolderTools()})
@@ -287,6 +290,7 @@ fun Settings(u: Ui) {
         }
         if (section == "Folders") item {
             Heading("Music folders")
+            Action("Library cleanup",{u.nav(Page("Library cleanup"))})
             val roots = c.arr("roots").strings()
             roots.forEach { root ->
                 Action(

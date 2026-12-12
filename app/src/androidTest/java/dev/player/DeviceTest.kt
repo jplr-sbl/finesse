@@ -176,6 +176,10 @@ class DeviceTest {
             clickLabel("Settings")
             waitForLabel("Listening modes")
             capture("settings")
+            for (section in listOf("Appearance","Folders","Online","Backup")) {
+                clickLabel(section)
+                capture(section.lowercase())
+            }
             ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             clickLabel("Search")
             waitForLabel("Browse your music")
@@ -217,6 +221,10 @@ class DeviceTest {
             clickLabel("Open now playing")
             waitForLabel("Playing")
             capture("playing")
+            ins.runOnMainSync { p.play() }
+            Thread.sleep(650)
+            capture("vinyl")
+            ins.runOnMainSync { p.pause() }
             clickLabel("Live waveform")
             waitForLabel("Show artwork")
             ins.runOnMainSync { p.seekTo(1000); p.play() }

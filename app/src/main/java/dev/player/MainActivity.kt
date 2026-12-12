@@ -472,7 +472,7 @@ fun App(activity: MainActivity, lib: Library) {
                     ) {
                         if (u.stack.size > 1) Tool(if (u.page.name == "Now playing") "down" else "back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
                         val rootPage = u.stack.size == 1
-                        if (rootPage) {
+                        if (rootPage && u.page.name == "Home") {
                             SignalMark(accent)
                             Spacer(Modifier.width(10.dp))
                         }
@@ -486,7 +486,7 @@ fun App(activity: MainActivity, lib: Library) {
                             color = Paper,
                             fontFamily = DisplayFace,
                             fontSize = when {
-                                u.page.name == "Home" -> 25.sp
+                                u.page.name == "Home" -> 28.sp
                                 rootPage -> 32.sp
                                 else -> 19.sp
                             },
@@ -508,9 +508,12 @@ fun App(activity: MainActivity, lib: Library) {
                             })
                         }
                         if (u.page.name == "Now playing") {
+                            TextButton({ u.audioTools() }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Text("Audio", fontWeight = FontWeight.Bold)
+                            }
                             u.current?.let { song -> Tool("more", "Track options", { u.songMenu(song) }) }
                         } else if (u.page.name != "Settings") {
-                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(42.dp).border(1.dp, Edge, Round)) {
+                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(46.dp).background(panel, CircleShape)) {
                                 Glyph("settings", "Settings", Modifier.size(21.dp), Paper)
                             }
                         }
@@ -619,7 +622,7 @@ fun Mini(u: Ui) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.animation.Crossfade(s, label = "Mini cover") { song ->
-            Cover(song, Modifier.size(if(expanded)54.dp else 46.dp), 160, 15)
+            Cover(song, Modifier.size(if(expanded)54.dp else 46.dp), 160, 8)
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Line(s.title, bold = true)
