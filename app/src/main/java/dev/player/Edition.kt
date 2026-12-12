@@ -70,7 +70,7 @@ fun MixDesk(u:Ui){
             Slider(rare.toFloat(),{rare=it.toInt()},valueRange=0f..100f)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Favorites");Text("Rarely played")}
             Toggle("Skip songs played this week",exclude){exclude=it}
-            Button({build()}, shape = Round){Text(if(tracks.isEmpty())"Build tracklist" else "Reshuffle unlocked tracks")}
+            PlayerButton({build()}, shape = Round){Text(if(tracks.isEmpty())"Build tracklist" else "Reshuffle unlocked tracks")}
             if(tracks.isNotEmpty()){
                 Heading("${tracks.size} tracks · ${stamp(tracks.sumOf{it.duration})}")
                 Row{TextButton({u.playOrdered(tracks)}){Text("Play mix")};TextButton({u.chooseList(tracks.map{it.id})}){Text("Save playlist")}}
@@ -92,7 +92,7 @@ fun Ui.radioDesk(seed:Song){
         Pills(listOf("1","2","3","4"),spacing.toString()){spacing=it.toInt()}
         Slider(variety.toFloat(),{variety=it.toInt()},valueRange=0f..100f)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Familiar");Text("Adventurous")}
-        Button({
+        PlayerButton({
             lib.edit{it.put("radioVariety",variety).put("radioSpacing",spacing)}
             val tracks=radioTracks(library,c,seed,variety,spacing,listOf(seed.artist))
             playOrdered(listOf(seed)+tracks)

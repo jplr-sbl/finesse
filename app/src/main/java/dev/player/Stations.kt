@@ -100,7 +100,7 @@ fun Stations(u: Ui, local: List<Song>) {
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button({ u.playOrdered(tracks) }, shape = Round) { Text("Play") }
+                PlayerButton({ u.playOrdered(tracks) }, shape = Round) { Text("Play") }
                 TextButton({
                     u.station = tracks.map { it.id }
                     u.nav(Page("Station", label = mode))

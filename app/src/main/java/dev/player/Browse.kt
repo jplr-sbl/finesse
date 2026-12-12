@@ -50,7 +50,7 @@ fun Home(u: Ui) {
         }
         when(shelf){
         "Instant stations" -> item { Stations(u, local) }
-        "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
+        "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff245549)){u.nav(Page("Mix Builder"))} }
         "Weekly rewind" -> item { Column { WeeklyShelf(u) } }
         "Quick shortcuts" -> item {
             val playlists = u.c.obj("lists")
@@ -534,9 +534,12 @@ fun LibraryScreen(u: Ui) {
                         fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(listOf(featured.year, featured.genre, trackCount(album.size), stamp(album.sumOf { it.duration }))
                         .filter { it.isNotBlank() }.joinToString(" · "), color = Paper, fontSize = 13.sp)
-                    Button({ u.playOrdered(album.filter { it.available }) }, enabled = album.any { it.available },
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalAccent.current, contentColor = Ink),
-                        contentPadding = PaddingValues(horizontal = 14.dp), shape = Round) { Text("Play album") }
+                    PlayerButton({ u.playOrdered(album.filter { it.available }) }, enabled = album.any { it.available },
+                        contentPadding = PaddingValues(horizontal = 14.dp), shape = Round) {
+                            Glyph("play", null, Modifier.size(18.dp), LocalContentColor.current)
+                            Spacer(Modifier.width(5.dp))
+                            Text("Play album")
+                        }
                 }
             }
             }
@@ -556,7 +559,7 @@ fun LibraryScreen(u: Ui) {
                     if (local.isEmpty()) "Add a music folder to fill your library."
                     else "No tracks in this collection yet."
                 )
-                if (local.isEmpty()) Button({ u.pickFolder() }, shape = Round) { Text("Choose folder") }
+                if (local.isEmpty()) PlayerButton({ u.pickFolder() }, shape = Round) { Text("Choose folder") }
             }
 
         if (groupMode && kind == "Albums" && u.c.optBoolean("grid", true))

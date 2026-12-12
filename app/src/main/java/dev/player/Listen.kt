@@ -35,7 +35,7 @@ fun ListenHero(u:Ui,recent:List<Song>,local:List<Song>,width:Dp) {
                 Box(Modifier.matchParentSize().semantics { contentDescription=title }
                     .clickable {u.openGroup("Albums",record.albumKey,title)}) {
                     Cover(record,Modifier.fillMaxSize(),1000,0)
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.31f)))
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha=.18f), Ink.copy(alpha=.94f)))))
                 }
                 Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp),
                     verticalAlignment=Alignment.CenterVertically) {
@@ -49,14 +49,23 @@ fun ListenHero(u:Ui,recent:List<Song>,local:List<Song>,width:Dp) {
                             fontSize=27.sp,lineHeight=30.sp,letterSpacing=(-1).sp,color=Color.White,
                             maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
-                    IconButton({
+                    BigPlay(false, {
                         val tracks=local.filter { it.albumKey==record.albumKey && it.available }.sortedWith(compareBy({it.disc},{it.track}))
                         if(tracks.isEmpty())u.say("Reconnect this music folder") else u.playOrdered(tracks)
-                    },Modifier.background(Paper,CircleShape)) { Glyph("play","Play featured album",Modifier.size(29.dp),Ink) }
+                    }, 56, "Play featured album")
                 }
             }
         }
-        Spacer(Modifier.height(13.dp))
+        if (picks.size > 1) {
+            Row(Modifier.padding(top=10.dp), horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                repeat(picks.size) { index ->
+                    val active = index == pager.currentPage
+                    Box(Modifier.size(if (active) 22.dp else 6.dp, 3.dp)
+                        .background(if (active) LocalAccent.current else Edge, CircleShape))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         val records=played.ifEmpty { recent }.take(15)
         Heading(if(played.isEmpty())"Recently added" else "Recently played")
         Spacer(Modifier.height(8.dp))

@@ -93,9 +93,7 @@ fun RecordShelf(u: Ui, library: List<Song>) {
             Line(first.albumArtist.ifBlank { first.artist }.ifBlank { "Unknown artist" }, color = Muted)
         }
         Tool("queue", "Queue album", { u.queue(ordered) })
-        IconButton({ u.playOrdered(ordered) }, Modifier.background(LocalAccent.current, CircleShape)) {
-            Glyph("play", "Play album", Modifier.size(27.dp), Ink)
-        }
+        BigPlay(false, { u.playOrdered(ordered) }, 48, "Play album")
     }
     if (albums.size > 1) {
         val accent = LocalAccent.current

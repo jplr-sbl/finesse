@@ -44,7 +44,7 @@ fun Ui.smartPlaylist(id: String? = null) {
         Caps("Track limit")
         Pills(listOf("25","50","100"), limit.toString()) { limit=it.toInt() }
         Hint("The selection refreshes each day and updates as you play music.")
-        Button({
+        PlayerButton({
             val key = id ?: lib.playlist(name.trim(), emptyList())
             lib.updateList(key) { it.put("name", name.trim()); it.put("rule", JSONObject().put("query",query.trim()).put("days",days).put("limit",limit)) }
             openGroup("Playlist",key,name.trim())
@@ -131,7 +131,7 @@ fun Cleanup(u: Ui) {
             Heading("Library cleanup")
             Pills(listOf("Missing tags","Possible duplicates","Artist variants"),category) { category=it;chosen.clear() }
             Hint("Edits are saved in Player. Your audio files are kept intact.")
-            if(chosen.isNotEmpty()) Button({ u.menu("Edit ${chosen.size} selected songs") {
+            if(chosen.isNotEmpty()) PlayerButton({ u.menu("Edit ${chosen.size} selected songs") {
                 listOf("artist","album","albumArtist","genre").forEach { field ->
                     Action(if(field=="albumArtist") "Album artist" else field.replaceFirstChar { it.uppercase() },{
                         u.ask("Set " + field) { value ->

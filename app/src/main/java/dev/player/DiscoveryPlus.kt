@@ -41,7 +41,7 @@ fun MusicMap(u:Ui) {
             Heading("Music Map")
             if(tracks.isEmpty()) {
                 Hint("Analyze your files in Settings to plot measured tempo and energy.")
-                Button({u.audioScan()}, shape = Round) { Text("Analyze music") }
+                PlayerButton({u.audioScan()}, shape = Round) { Text("Analyze music") }
             } else {
                 Hint("Slow → Fast · tap a region to see its tracks")
                 listOf("Mellow","Balanced","Intense").forEachIndexed { y,label ->
@@ -53,7 +53,7 @@ fun MusicMap(u:Ui) {
                         }
                     }
                 }
-                Button({ u.play(matching.shuffled(),matching.first()) },enabled=matching.isNotEmpty(), shape = Round){Text("Play this region")}
+                PlayerButton({ u.play(matching.shuffled(),matching.first()) },enabled=matching.isNotEmpty(), shape = Round){Text("Play this region")}
             }
         }
         items(matching,key={it.id}) { SongRow(u,it,matching) }

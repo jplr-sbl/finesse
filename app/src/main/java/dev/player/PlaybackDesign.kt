@@ -60,7 +60,10 @@ fun TouchControl(icon: String, label: String, color: Color, onClick: () -> Unit)
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .88f else 1f, spring(.52f, 580f), label = "Press")
     val tint by animateColorAsState(color, label = "Control state")
-    IconButton(onClick, interactionSource = source) {
+    Box(Modifier.size(48.dp).clip(Round)
+        .background(if (pressed) color.copy(alpha=.14f) else Color.Transparent)
+        .clickable(source, indication=null, role=Role.Button, onClick=onClick),
+        contentAlignment=Alignment.Center) {
         Glyph(icon, label, Modifier.size(if(icon=="prev" || icon=="next") 31.dp else 23.dp).scale(scale), tint)
     }
 }
@@ -93,13 +96,13 @@ fun PlayerDock(u: Ui) {
             drawLine(Edge, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
             if (active >= 0) {
                 val w = size.width / tabs.size
-                drawLine(accent, Offset(w * (position + .42f), 0f), Offset(w * (position + .58f), 0f), 2.dp.toPx())
+                drawLine(accent, Offset(w * (position + .35f), 1.dp.toPx()), Offset(w * (position + .65f), 1.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
             }
         }
         Row(Modifier.fillMaxWidth()) {
             tabs.forEach { title ->
                 val on = current == title
-                val color by animateColorAsState(if (on) Paper else Muted, label = "Dock color")
+                val color by animateColorAsState(if (on) accent else Muted, label = "Dock color")
                 Column(Modifier.weight(1f).semantics { selected = on }
                     .clickable(role = Role.Tab) { u.tab(title) }.padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {

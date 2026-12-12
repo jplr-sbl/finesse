@@ -188,7 +188,7 @@ class Ui(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(title) },
             )
-            Button(
+            PlayerButton(
                 {
                     if (value.isNotBlank()) {
                         dialog = null
@@ -426,17 +426,17 @@ fun App(activity: MainActivity, lib: Library) {
             colorScheme =
                 darkColorScheme(
                     primary = accent,
-                    onPrimary = Ink,
+                    onPrimary = keyInk(accent),
                     background = bg,
                     surface = panel,
                     onSurface = Paper,
                     secondary = Paper,
                     onSecondary=Ink, tertiary=Paper, onTertiary=Ink,
                     primaryContainer=accent, onPrimaryContainer=Ink,
-                    secondaryContainer=panel, onSecondaryContainer=Paper,
-                    surfaceVariant=Color(0xff252a32), onSurfaceVariant=Muted,
-                    surfaceContainer=panel,surfaceContainerHigh=Color(0xff23272d),
-                    surfaceContainerHighest=Color(0xff313740), outline=Color(0xff626976),
+                    secondaryContainer=accent.copy(alpha=.17f), onSecondaryContainer=accent,
+                    surfaceVariant=Color(0xff22332f), onSurfaceVariant=Muted,
+                    surfaceContainer=panel,surfaceContainerHigh=Color(0xff21302d),
+                    surfaceContainerHighest=Color(0xff32443f), outline=Color(0xff728781),
                     surfaceTint=Color.Transparent,
                 )
         ) {
@@ -508,9 +508,7 @@ fun App(activity: MainActivity, lib: Library) {
                             }
                             u.current?.let { song -> Tool("more", "Track options", { u.songMenu(song) }) }
                         } else if (u.page.name != "Settings") {
-                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(46.dp)) {
-                                Glyph("settings", "Settings", Modifier.size(21.dp), Paper)
-                            }
+                            Tool("settings", "Settings", { u.nav(Page("Settings")) })
                         }
                     }
                     if (u.selected.isNotEmpty())
@@ -608,7 +606,7 @@ fun Mini(u: Ui) {
             dx += delta.x
             dy += delta.y
         }
-    }.background(MaterialTheme.colorScheme.background)) {
+    }.background(LocalPanel.current)) {
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }
@@ -624,7 +622,9 @@ fun Mini(u: Ui) {
             Line(s.artist.ifBlank { "Unknown artist" }, color = Muted)
         }
         if (player?.isPlaying == true) PulseBars(true, LocalAccent.current, Modifier.size(18.dp))
-        Tool(if(player?.isPlaying == true) "pause" else "play", if(player?.isPlaying == true) "Pause" else "Play", {u.pause()})
+        Box(Modifier.padding(horizontal=8.dp)) {
+            BigPlay(player?.isPlaying == true, { u.pause() }, 48)
+        }
         if(expanded)when(u.c.optString("miniAction","Queue")){
             "Favorite" -> Tool("heart","Toggle favorite",{u.lib.toggle("favorites",s.id)})
             "Queue" -> Tool("queue","Open queue",{u.nav(Page("Queue"))})

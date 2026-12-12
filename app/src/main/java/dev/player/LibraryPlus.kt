@@ -180,7 +180,7 @@ fun Ui.chooseBackup(){
                 Toggle("Merge playlists",lists){lists=it}
                 Toggle("Merge favorites",favorites){favorites=it}
                 Toggle("Import appearance and presets",appearance){appearance=it}
-                Button({
+                PlayerButton({
                     val selections=Triple(lists,favorites,appearance)
                     dialog=null
                     task{

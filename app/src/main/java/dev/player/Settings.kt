@@ -9,7 +9,7 @@ import androidx.compose.ui.geometry.Offset
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -30,11 +30,17 @@ fun Toggle(name: String, value: Boolean, set: (Boolean) -> Unit) {
 @Composable
 fun SwitchMark(value:Boolean){
     val progress by animateFloatAsState(if(value)1f else 0f,label="Switch position")
-    val track by animateColorAsState(if(value) LocalAccent.current else androidx.compose.ui.graphics.Color(0xff414650),label="Switch track")
-    Canvas(Modifier.size(40.dp,24.dp)){
-        val r=size.height/2
-        drawRoundRect(track,cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
-        drawCircle(if(value) Ink else Paper,r-3.dp.toPx(),Offset(r+progress*(size.width-2*r),r))
+    val track by animateColorAsState(if(value) LocalAccent.current else androidx.compose.ui.graphics.Color(0xff44524e),label="Switch track")
+    Canvas(Modifier.size(44.dp,26.dp)){
+        drawRoundRect(track,cornerRadius=androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+        val inset=3.dp.toPx()
+        val side=size.height-2*inset
+        val x=inset+progress*(size.width-size.height)
+        val thumb=if(value) keyInk(track) else Paper
+        drawRoundRect(thumb,Offset(x,inset),androidx.compose.ui.geometry.Size(side,side),
+            androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
+        if(value) drawLine(track,Offset(x+side/2,size.height*.38f),
+            Offset(x+side/2,size.height*.62f),2.dp.toPx())
     }
 }
 
@@ -135,19 +141,22 @@ fun Settings(u: Ui) {
             }
         }
         item {
-            Caps("Accent", Modifier.padding(top = 10.dp))
+            val names = listOf("Mint", "Sky", "Linen", "Coral", "Honey", "Iris")
+            val selectedIndex = c.optInt("accent").coerceIn(accents.indices)
+            Caps("Accent  ·  " + names[selectedIndex], Modifier.padding(top = 10.dp))
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 accents.forEachIndexed { i, color ->
                     Box(
-                        Modifier.size(46.dp)
-                            .clickable { u.lib.set("accent", i) }
+                        Modifier.size(48.dp)
+                            .semantics { contentDescription = names[i]; selected = i == selectedIndex }
+                            .clickable(role=Role.RadioButton) { u.lib.set("accent", i) }
                             .padding(6.dp)
-                            .background(color, CircleShape),
+                            .background(color, Round),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (i == c.optInt("accent"))
+                        if (i == selectedIndex)
                             Glyph("check", "Selected accent", Modifier.size(16.dp), Ink)
-                        else Caps((i + 1).toString(), color = Ink)
+
                     }
                 }
             }
@@ -350,7 +359,7 @@ fun Settings(u: Ui) {
                             label = { Text("Client ID") },
                             singleLine = true,
                         )
-                        Button({
+                        PlayerButton({
                             u.lib.set("jamendo", key.trim())
                             u.dialog = null
                         }, shape = Round) {

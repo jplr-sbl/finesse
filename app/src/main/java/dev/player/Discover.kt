@@ -453,7 +453,7 @@ fun Ui.corrections(s: Song, r: ResultTrack) {
             Cover(s.copy(art = cover), Modifier.size(110.dp))
             Toggle("Use this cover", use) { use = it }
         }
-        Button({
+        PlayerButton({
             val e = c.obj("edits").obj(s.id)
             proposals.filter { it.first in selected }.forEach { (k, _, v) -> e.put(k, v) }
             if (use) e.put("art", cover)
