@@ -66,7 +66,7 @@ fun Stations(u: Ui, local: List<Song>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(mode, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Line("${tracks.size} tracks · ${stamp(tracks.sumOf { it.duration })}", color = Paper)
+                    Line("${trackCount(tracks.size)} · ${stamp(tracks.sumOf { it.duration })}", color = Paper)
                 }
                 Column(Modifier.size(80.dp).clip(RoundedCornerShape(8.dp))) {
                     if (covers.size < 4) Cover(covers.first(), Modifier.fillMaxSize(), 200, 0)

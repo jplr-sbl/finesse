@@ -31,7 +31,17 @@ fun RecordShelf(u: Ui, library: List<Song>) {
         Heading("Record shelf", Modifier.weight(1f))
         TextButton({ u.group = "Albums"; u.tab("Library") }) { Text("All albums") }
     }
-    Pills(listOf("Recently added", "Heavy rotation", "Unplayed"), mode) { mode = it }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        listOf("Recently added", "Heavy rotation", "Unplayed").forEach { option ->
+            val selected = mode == option
+            val color = if (selected) LocalAccent.current else Muted
+            Column(Modifier.clickable(role = Role.Tab) { mode = option }.padding(bottom = 12.dp)) {
+                Text(if (option == "Recently added") "Latest" else option, color = color,
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
+                Box(Modifier.width(22.dp).height(2.dp).background(if (selected) color else Color.Transparent))
+            }
+        }
+    }
     if (albums.isEmpty()) {
         Hint(when (mode) {
             "Heavy rotation" -> "Listen to an album to start your rotation."

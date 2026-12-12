@@ -419,7 +419,7 @@ fun LibraryScreen(u: Ui) {
     LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (sub) Heading(label, Modifier.weight(1f)) else Line("${local.size} tracks", Modifier.weight(1f), Muted)
+                if (sub) Heading(label, Modifier.weight(1f)) else Line(trackCount(local.size), Modifier.weight(1f), Muted)
                 if (sub)
                     Tool(
                         "plus",
@@ -476,7 +476,7 @@ fun LibraryScreen(u: Ui) {
                 Column(Modifier.weight(1f).padding(start=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Caps(listOf(featured.year,featured.genre).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Album"})
                     Line(featured.albumArtist.ifBlank{featured.artist},bold=true)
-                    Text("${album.size} tracks · ${stamp(album.sumOf{it.duration})}",color=Muted,fontSize=13.sp)
+                    Text("${trackCount(album.size)} · ${stamp(album.sumOf{it.duration})}",color=Muted,fontSize=13.sp)
                     Button({u.playOrdered(album.filter{it.available})},enabled=album.any{it.available}){Text("Play album")}
                 }
             }
@@ -530,7 +530,7 @@ fun LibraryScreen(u: Ui) {
         if (visible.isNotEmpty())
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Caps("${visible.size} tracks", Modifier.weight(1f))
+                    Caps(trackCount(visible.size), Modifier.weight(1f))
                     TextButton({
                         u.play(visible, visible.first())
                         u.p?.shuffleModeEnabled = false
@@ -550,7 +550,7 @@ fun LibraryScreen(u: Ui) {
                 }
             }
         itemsIndexed(visible) { i, s ->
-            if(sub && kind=="Albums" && (visible.firstOrNull()==s || visible.getOrNull(visible.indexOf(s)-1)?.disc!=s.disc) && visible.last().disc>1)
+            if(sub && kind=="Albums" && (visible.firstOrNull()==s || visible.getOrNull(i-1)?.disc!=s.disc) && visible.last().disc>1)
                 Caps("Disc ${s.disc.coerceAtLeast(1)}",Modifier.padding(vertical=8.dp))
             SongRow(u,s,visible,trackNumber=sub && kind=="Albums")
             if (kind == "Playlist" && !pl.has("rule"))
@@ -670,7 +670,7 @@ fun Playlists(u: Ui) {
             val favorites=u.c.arr("favorites").strings()
             Row(Modifier.fillMaxWidth().padding(vertical=10.dp).clickable{u.openGroup("Favorites","","Liked songs")},verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(68.dp).background(Color(0xff6652bb),RoundedCornerShape(4.dp)),contentAlignment=Alignment.Center){Glyph("heart",null,Modifier.size(30.dp),Paper)}
-                Column(Modifier.padding(start=14.dp)){Line("Liked songs",bold=true);Line("${favorites.size} tracks",color=Muted)}
+                Column(Modifier.padding(start=14.dp)){Line("Liked songs",bold=true);Line(trackCount(favorites.size),color=Muted)}
             }
             Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}
 

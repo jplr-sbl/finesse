@@ -33,12 +33,12 @@ fun NowPlayingArtwork(u: Ui) {
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
     val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 416).coerceAtLeast(164))
+    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 452).coerceAtLeast(148))
     Column(
         Modifier.fillMaxSize()
             .padding(top = 6.dp)
             .verticalScroll(rememberScrollState()).padding(horizontal=10.dp),
-        verticalArrangement = Arrangement.spacedBy(if (studio) 5.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (studio) 4.dp else 6.dp),
     ) {
         val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
         val artwork:@Composable ()->Unit = {
@@ -101,7 +101,7 @@ fun NowPlayingArtwork(u: Ui) {
                 if (player.shuffleModeEnabled) LocalAccent.current else Muted,
             )
             Tool("prev", "Previous track", { player.seekToPrevious() })
-            BigPlay(player.isPlaying, { u.pause() }, if (studio) 54 else 66)
+            BigPlay(player.isPlaying, { u.pause() }, if (studio) 54 else 62)
             Tool("next", "Next track", { player.seekToNextMediaItem() })
             Box {
                 Tool(
@@ -373,7 +373,7 @@ fun QueueScreen(u: Ui) {
                 val now = items[currentIndex].mediaMetadata
                 Line(now.title?.toString().orEmpty(), bold = true)
                 if (!player.shuffleModeEnabled) {
-                    Line("${count - currentIndex - 1} tracks after this one", color = Muted)
+                    Line(trackCount(count - currentIndex - 1) + " remaining", color = Muted)
                 }
                 items.getOrNull(player.nextMediaItemIndex)?.mediaMetadata?.title?.let {
                     Line("Next · $it", color = LocalAccent.current)
@@ -385,7 +385,7 @@ fun QueueScreen(u: Ui) {
             TextButton({u.savedQueues()}){Text("Saved queues")}
             u.service?.let{svc-> Toggle("Allow autoplay this session",svc.sessionAutoplay){svc.sessionAutoplay=it}}
             if(u.p?.mediaItemCount==1) Hint("Add songs or let autoplay continue when this track ends.")
-            Caps("$count tracks")
+            Caps(trackCount(count))
             Row {
                 TextButton(
                     {

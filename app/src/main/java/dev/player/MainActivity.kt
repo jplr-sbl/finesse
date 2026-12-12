@@ -43,7 +43,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.rgb(16, 17, 22))
+        )
         registerReceiver(mediaChanges,IntentFilter().apply {
             addAction(Intent.ACTION_MEDIA_MOUNTED)
             addAction(Intent.ACTION_MEDIA_UNMOUNTED)
@@ -450,6 +453,7 @@ fun App(activity: MainActivity, lib: Library) {
             Scaffold(
                 modifier = Modifier.fillMaxSize().systemBarsPadding(),
                 containerColor = Color.Transparent,
+                contentColor = Paper,
                 contentWindowInsets = WindowInsets(0),
                 snackbarHost = { SnackbarHost(u.snack) },
                 bottomBar = {
@@ -461,7 +465,7 @@ fun App(activity: MainActivity, lib: Library) {
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                        Modifier.fillMaxWidth().heightIn(min = if (u.page.name == "Now playing") 48.dp else 58.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (u.stack.size > 1) Tool("back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
@@ -473,6 +477,7 @@ fun App(activity: MainActivity, lib: Library) {
                                 else -> u.page.name
                             },
                             Modifier.weight(1f),
+                            color = Paper,
                             fontSize = if (rootPage) 30.sp else 19.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-.9).sp,

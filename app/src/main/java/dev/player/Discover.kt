@@ -114,7 +114,7 @@ fun SearchScreen(u: Ui) {
                     if (u.query.isNotEmpty()) TextButton({ u.query = "" }) { Text("Clear", color = Ink) }
                 },
                 leadingIcon = { Glyph("search", null, Modifier.size(20.dp),Ink) },
-                placeholder = { Text("Song, artist, album or filename") },
+                placeholder = { Text("Songs, artists, albums…") },
             )
             TextButton({u.advancedSearch()}){Text("Filters and saved searches")}
             Toggle("Include online catalog", online) { u.lib.set("online", it) }
@@ -153,7 +153,7 @@ fun SearchScreen(u: Ui) {
                     PlaylistCover(u, playlist, Modifier.size(58.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Line(name, bold = true)
-                        Line("${tracks.size} tracks", color = Muted)
+                        Line(trackCount(tracks.size), color = Muted)
                     }
                 }
             }

@@ -55,8 +55,10 @@ fun QuickPlay(u: Ui, local: List<Song>) {
             Spacer(Modifier.width(8.dp))
             Text("Liked")
         }
-        FilledTonalButton({ u.mixPage("Daily mix") }) { Text("Daily mix") }
-        FilledTonalButton({ u.nav(Page("Mix Builder")) }) { Text("Build a mix") }
+        FilledTonalIconButton({ u.nav(Page("Mix Builder")) }) {
+            Glyph("plus", "Build a mix", Modifier.size(20.dp), Paper)
+        }
+
     }
 }
 
@@ -88,7 +90,7 @@ fun StationPage(u: Ui) {
     LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
             Heading(u.page.label)
-            Line("${tracks.size} tracks · ${stamp(tracks.sumOf { it.duration })}", color = Muted)
+            Line("${trackCount(tracks.size)} · ${stamp(tracks.sumOf { it.duration })}", color = Muted)
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 Button({ u.playOrdered(tracks) }) { Text("Play") }
                 TextButton({ u.queue(tracks, true) }) { Text("Play next") }

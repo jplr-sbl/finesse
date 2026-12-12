@@ -92,6 +92,8 @@ fun timedLyrics(text: String): List<Lyric> {
         .toList()
 }
 
+fun trackCount(count: Int) = if (count == 1) "1 track" else "$count tracks"
+
 fun stamp(ms: Long): String {
     val s = ms.coerceAtLeast(0) / 1000
     return "%d:%02d".format(Locale.ROOT, s / 60, s % 60)
