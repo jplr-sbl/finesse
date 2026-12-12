@@ -44,21 +44,23 @@ fun QuickPlay(u: Ui, local: List<Song>) {
         TextButton({ u.nav(Page("Settings")) }) { Text("Reconnect music folders") }
         return
     }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ u.playOrdered(available.shuffled()) }) {
-            Glyph("shuffle", null, Modifier.size(18.dp), Ink)
-            Spacer(Modifier.width(8.dp))
-            Text("Shuffle all")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val actions = listOf<Pair<String, () -> Unit>>(
+            "Shuffle" to { u.playOrdered(available.shuffled()) },
+            "Liked" to { u.openGroup("Favorites", "", "Liked songs") },
+            "Mixes" to { u.nav(Page("Mix Builder")) },
+            "History" to { u.openGroup("Recently played", "", "Recently played") }
+        )
+        val icons = listOf("shuffle", "heart", "settings", "history")
+        val colors = listOf(LocalAccent.current, Color(0xffffb6cb), Color(0xffbef4cc), Color(0xffb3dfff))
+        actions.forEachIndexed { index, (name, action) ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(LocalPanel.current)
+                .clickable(onClick = action).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Glyph(icons[index], null, Modifier.size(23.dp), colors[index])
+                Spacer(Modifier.height(4.dp))
+                Text(name, fontSize = 12.sp, color = Paper, fontWeight = FontWeight.Bold)
+            }
         }
-        FilledTonalButton({ u.openGroup("Favorites", "", "Liked songs") }) {
-            Glyph("heart", null, Modifier.size(17.dp), LocalAccent.current)
-            Spacer(Modifier.width(8.dp))
-            Text("Liked")
-        }
-        FilledTonalIconButton({ u.nav(Page("Mix Builder")) }) {
-            Glyph("plus", "Build a mix", Modifier.size(20.dp), Paper)
-        }
-
     }
 }
 

@@ -5,6 +5,9 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
@@ -25,17 +28,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 val Paper = Color(0xfffafafa)
-val Muted = Color(0xffafb1bf)
-val Panel = Color(0xff202229)
+val Muted = Color(0xffb3b2bd)
+val Panel = Color(0xff222227)
 val Peach = Color(0xffffb583)
-val Bg = Color(0xff101116)
-val Ink = Color(0xff171315)
-val Round = RoundedCornerShape(8.dp)
+val Bg = Color(0xff0e0e11)
+val Ink = Color(0xff14111c)
+val Round = RoundedCornerShape(15.dp)
 val accents =
     listOf(
-        Color(0xffffb06c),
-        Color(0xffbadfa5),
-        Color(0xffb7c4ff),
+        Color(0xffc4b1ff),
+        Color(0xffbcf58b),
+        Color(0xff9ad9ff),
         Color(0xffedb7dc),
         Color(0xfff0d78b),
         Color(0xff9adcd6),
@@ -157,7 +160,7 @@ fun Heading(s: String, mod: Modifier = Modifier) {
         s,
         mod,
         color = Paper,
-        fontSize = 24.sp,
+        fontSize = 22.sp,
         lineHeight = 29.sp,
         letterSpacing = (-.65).sp,
         fontWeight = FontWeight.ExtraBold,
@@ -170,7 +173,7 @@ fun Line(s: String, mod: Modifier = Modifier, color: Color = Paper, bold: Boolea
         s,
         mod,
         color = color,
-        fontSize = if (bold) 16.sp else 14.sp,
+        fontSize = if (bold) 16.sp else 13.sp,
         fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -179,6 +182,9 @@ fun Line(s: String, mod: Modifier = Modifier, color: Color = Paper, bold: Boolea
 
 private val paths =
     mapOf(
+        "history" to "M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-2-5l-3 3h7V3l-2.5 2.5A10 10 0 0 0 12 2zM11 7v6l5 3 1-2-4-2V7z",
+        "artist" to "M12 2a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM2 22v-3q0-5 10-5t10 5v3z",
+        "outlineHeart" to "M12 21L3 12C-2 4 7 0 12 6c5-6 14-2 9 6zM12 18L5 11C1 5 8 3 12 9C16 3 23 5 19 11z",
         "play" to "M8 5v14l11-7z",
         "pause" to "M6 5h4v14H6zM14 5h4v14h-4z",
         "next" to "M5 5v14l10-7zM16 5h3v14h-3z",
@@ -233,12 +239,14 @@ private fun Modifier.semanticsLabel(value: String) =
 
 @Composable
 fun Tool(icon: String, label: String, onClick: () -> Unit, tint: Color = Paper) {
-    IconButton(onClick) { Glyph(icon, label, Modifier.size(22.dp), tint) }
+    TouchControl(icon, label, tint, onClick)
 }
 
 @Composable
 fun BigPlay(playing: Boolean, onClick: () -> Unit, diameter: Int = 58) {
-    IconButton(onClick, Modifier.size(diameter.dp).background(LocalAccent.current, CircleShape)) {
+    val radius by animateDpAsState(if (playing) 19.dp else 40.dp, spring(.54f, 380f), label = "Transport shape")
+    val fill by animateColorAsState(if (playing) Paper else LocalAccent.current, label = "Transport fill")
+    IconButton(onClick, Modifier.size(diameter.dp).background(fill, RoundedCornerShape(radius))) {
         Glyph(
             if (playing) "pause" else "play",
             if (playing) "Pause" else "Play",
@@ -256,10 +264,11 @@ fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
     ) {
         items.forEach { v ->
             val on = v == selected
+            val fill by animateColorAsState(if (on) LocalAccent.current else LocalPanel.current, label = "Selection")
             Surface(
                 onClick = { action(v) },
                 shape = CircleShape,
-                color = if (on) LocalAccent.current else LocalPanel.current,
+                color = fill,
             ) {
                 Text(
                     v,
@@ -275,13 +284,14 @@ fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
 
 @Composable
 fun Action(label: String, click: () -> Unit, detail: String = "") {
-    Column(
-        Modifier.fillMaxWidth()
-            .clickable(onClick = click)
-            .padding(horizontal = 10.dp, vertical = 13.dp)
-    ) {
-        Text(label, color = Paper, fontSize = 16.sp)
-        if (detail.isNotBlank()) Text(detail, color = Muted, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(Round)
+        .background(Paper.copy(alpha = .045f)).clickable(onClick = click)
+        .padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            if (detail.isNotBlank()) Text(detail, color = Muted, fontSize = 13.sp)
+        }
+        Glyph("down", null, Modifier.size(17.dp).rotate(-90f), Muted)
     }
 }
 

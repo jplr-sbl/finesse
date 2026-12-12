@@ -37,10 +37,14 @@ fun Home(u: Ui) {
             item { WelcomeLibrary(u, progress) }
             return@LazyColumn
         }
-        item { QuickPlay(u, local) }
+
         val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
+        if ("Record shelf" !in shown) item { QuickPlay(u, local) }
         for(shelf in shown) when(shelf){
-                "Record shelf" -> item { Column { RecordShelf(u,local) } }
+            "Record shelf" -> {
+                item { Column { RecordShelf(u,local) } }
+                item { QuickPlay(u, local) }
+            }
         "Instant stations" -> item { Stations(u, local) }
         "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
         "Weekly rewind" -> item { Column { WeeklyShelf(u) } }
@@ -194,8 +198,13 @@ fun SongRow(u: Ui, s: Song, context: List<Song>, detail: String = "", trackNumbe
             .padding(vertical = if (LocalDensityMode.current) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if(trackNumber)Box(Modifier.width(36.dp),contentAlignment=Alignment.Center){
-            Text(if(u.current?.id==s.id)"♪" else s.track.takeIf{it>0}?.toString() ?: "–",fontFamily=FontFamily.Monospace,color=if(u.current?.id==s.id)LocalAccent.current else Muted)
+        if (u.current?.id == s.id) {
+            val tick = u.ticker
+            Box(Modifier.width(if (trackNumber) 36.dp else 48.dp).height(44.dp), contentAlignment = Alignment.Center) {
+                PulseBars(u.p?.isPlaying == true, LocalAccent.current, Modifier.size(24.dp))
+            }
+        } else if(trackNumber)Box(Modifier.width(36.dp),contentAlignment=Alignment.Center){
+            Text(s.track.takeIf { it > 0 }?.toString() ?: "–", fontFamily = FontFamily.Monospace, color = Muted)
         }else Cover(s, Modifier.size(if (LocalDensityMode.current) 38.dp else 48.dp), 110)
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Line(
@@ -471,17 +480,30 @@ fun LibraryScreen(u: Ui) {
         if(sub && kind=="Albums" && visible.isNotEmpty())item{
             val album=visible.sortedWith(compareBy({it.disc},{it.track},{it.title}))
             val featured=album.firstOrNull{it.art.isNotEmpty()} ?: album.first()
-            Row(Modifier.fillMaxWidth().background(LocalPanel.current,RoundedCornerShape(10.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-                Cover(featured,Modifier.fillMaxWidth(.42f).aspectRatio(1f),480,4)
-                Column(Modifier.weight(1f).padding(start=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Caps(listOf(featured.year,featured.genre).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Album"})
-                    Line(featured.albumArtist.ifBlank{featured.artist},bold=true)
-                    Text("${trackCount(album.size)} · ${stamp(album.sumOf{it.duration})}",color=Muted,fontSize=13.sp)
-                    Button({u.playOrdered(album.filter{it.available})},enabled=album.any{it.available}){Text("Play album")}
+            val tone = lerp(sleeveColor(featured, LocalAccent.current), Paper, .68f)
+            Row(Modifier.fillMaxWidth().background(tone, RoundedCornerShape(24.dp)).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Cover(featured, Modifier.fillMaxWidth(.44f).aspectRatio(1f), 540, 12)
+                Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(featured.albumArtist.ifBlank { featured.artist }, color = Ink, fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(featured.year, featured.genre, trackCount(album.size), stamp(album.sumOf { it.duration }))
+                        .filter { it.isNotBlank() }.joinToString(" · "), color = Ink, fontSize = 13.sp)
+                    Button({ u.playOrdered(album.filter { it.available }) }, enabled = album.any { it.available },
+                        colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Paper),
+                        contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Play album") }
                 }
             }
-            TextButton({u.albumArtwork(visible)}){Text("Album artwork")}}
-        if(sub && kind in listOf("Albums","Artists","Album artists"))visible.firstOrNull{it.available}?.let{seed->item{TextButton({u.radioDesk(seed)}){Text("Start library radio")}}}
+            }
+        if (sub && kind in listOf("Albums", "Artists", "Album artists")) item {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                if (kind == "Albums") TextButton({ u.albumArtwork(visible) }) { Text("Artwork") }
+                visible.firstOrNull { it.available }?.let { seed ->
+                    TextButton({ u.radioDesk(seed) }) { Text("Start radio") }
+                    TextButton({ u.queue(visible, true) }) { Text("Play next") }
+                }
+            }
+        }
         if(sub && kind in listOf("Artists","Album artists"))item { ArtistReleases(u,visible) }
         if (groups.isEmpty() && visible.isEmpty())
             item {
@@ -669,10 +691,10 @@ fun Playlists(u: Ui) {
             }
             val favorites=u.c.arr("favorites").strings()
             Row(Modifier.fillMaxWidth().padding(vertical=10.dp).clickable{u.openGroup("Favorites","","Liked songs")},verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(68.dp).background(Color(0xff6652bb),RoundedCornerShape(4.dp)),contentAlignment=Alignment.Center){Glyph("heart",null,Modifier.size(30.dp),Paper)}
+                Box(Modifier.size(72.dp).background(LocalAccent.current, RoundedCornerShape(24.dp)),contentAlignment=Alignment.Center){Glyph("heart",null,Modifier.size(34.dp),Ink)}
                 Column(Modifier.padding(start=14.dp)){Line("Liked songs",bold=true);Line(trackCount(favorites.size),color=Muted)}
             }
-            Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}
+            if (u.c.arr("playlistFolders").length() > 0) Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}
 
             Row {
 
@@ -716,7 +738,7 @@ fun Playlists(u: Ui) {
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlaylistCover(u,pl,Modifier.size(58.dp).clip(Round))
+                PlaylistCover(u,pl,Modifier.size(68.dp).clip(Round))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Line(pl.str("name"), bold = true)
                     Line(listOf("$count tracks",if(pl.has("rule")) "Smart" else "",pl.str("folder")).filter{it.isNotBlank()}.joinToString(" · "), color = Muted)

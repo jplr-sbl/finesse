@@ -18,7 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(saved)
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.rgb(16, 17, 22))
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.rgb(14, 14, 17))
         )
         registerReceiver(mediaChanges,IntentFilter().apply {
             addAction(Intent.ACTION_MEDIA_MOUNTED)
@@ -416,12 +416,13 @@ fun App(activity: MainActivity, lib: Library) {
         LocalAccent provides accent,
         LocalPanel provides panel,
         LocalProgress provides (parseThemeColor(colors.str("Progress")) ?: accent),
-        LocalCorners provides c.optInt("corners", 5),
+        LocalCorners provides c.optInt("corners", 12),
         LocalDensityMode provides c.optBoolean("compact", theme == "Studio"),
         LocalDensity provides
             Density(density.density, density.fontScale * c.optDouble("textScale", 1.0).toFloat()),
     ) {
         MaterialTheme(
+            typography = PlayerType,
             colorScheme =
                 darkColorScheme(
                     primary = accent,
@@ -468,17 +469,21 @@ fun App(activity: MainActivity, lib: Library) {
                         Modifier.fillMaxWidth().heightIn(min = if (u.page.name == "Now playing") 48.dp else 58.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (u.stack.size > 1) Tool("back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
+                        if (u.stack.size > 1) Tool(if (u.page.name == "Now playing") "down" else "back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
                         val rootPage = u.stack.size == 1
+                        if (rootPage) {
+                            PulseBars(false, accent, Modifier.size(29.dp))
+                            Spacer(Modifier.width(10.dp))
+                        }
                         Text(
                             when {
-                                rootPage && u.page.name == "Home" -> "Listen now"
+                                rootPage && u.page.name == "Home" -> "For you"
                                 u.page.name == "Collection" -> u.page.kind
                                 else -> u.page.name
                             },
                             Modifier.weight(1f),
                             color = Paper,
-                            fontSize = if (rootPage) 30.sp else 19.sp,
+                            fontSize = if (rootPage) 32.sp else 19.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-.9).sp,
                             maxLines = 1,
@@ -494,8 +499,13 @@ fun App(activity: MainActivity, lib: Library) {
                                 }
                             })
                         }
-                        if (u.page.name != "Settings")
-                            Tool("settings", "Settings", { u.nav(Page("Settings")) })
+                        if (u.page.name == "Now playing") {
+                            u.current?.let { song -> Tool("more", "Track options", { u.songMenu(song) }) }
+                        } else if (u.page.name != "Settings") {
+                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(42.dp).background(panel, CircleShape)) {
+                                Glyph("settings", "Settings", Modifier.size(21.dp), Paper)
+                            }
+                        }
                     }
                     if (u.selected.isNotEmpty())
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -516,6 +526,15 @@ fun App(activity: MainActivity, lib: Library) {
                             )
                             TextButton({ u.selected.clear() }) { Text("Done") }
                         }
+                    val entrance = remember { androidx.compose.animation.core.Animatable(1f) }
+                    LaunchedEffect(u.page) {
+                        entrance.snapTo(0f)
+                        entrance.animateTo(1f, androidx.compose.animation.core.tween(230))
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                        alpha = .55f + .45f * entrance.value
+                        translationY = (1f - entrance.value) * 15.dp.toPx()
+                    }) {
                     holder.SaveableStateProvider(u.page.toString()) {
                         when (u.page.name) {
                             "Mix Builder" -> MixDesk(u)
@@ -537,6 +556,7 @@ fun App(activity: MainActivity, lib: Library) {
                             "Settings" -> Settings(u)
                             "Album online" -> OnlineAlbum(u)
                         }
+                    }
                     }
                 }
             }
@@ -582,7 +602,8 @@ fun Mini(u: Ui) {
             dx += delta.x
             dy += delta.y
         }
-    }.clip(RoundedCornerShape(10.dp)).background(LocalPanel.current)){
+    }.clip(RoundedCornerShape(22.dp)).background(androidx.compose.ui.graphics.lerp(
+        LocalPanel.current, sleeveColor(s, LocalAccent.current), .44f))) {
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }
@@ -590,19 +611,22 @@ fun Mini(u: Ui) {
             .padding(start = 8.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(s, Modifier.size(if(expanded)54.dp else 46.dp))
+        androidx.compose.animation.Crossfade(s, label = "Mini cover") { song ->
+            Cover(song, Modifier.size(if(expanded)54.dp else 46.dp), 160, 15)
+        }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Line(s.title, bold = true)
             Line(s.artist.ifBlank { "Unknown artist" }, color = Muted)
         }
-        Tool(if (u.p?.isPlaying == true) "pause" else "play", "Play or pause", { u.pause() })
+        if (player?.isPlaying == true) PulseBars(true, LocalAccent.current, Modifier.size(18.dp))
+        BigPlay(player?.isPlaying == true, { u.pause() }, 44)
         if(expanded)when(u.c.optString("miniAction","Queue")){
             "Favorite" -> Tool("heart","Toggle favorite",{u.lib.toggle("favorites",s.id)})
             "Queue" -> Tool("queue","Open queue",{u.nav(Page("Queue"))})
             else -> Tool("next","Next track",{u.p?.seekToNextMediaItem()})
         }else Tool("next","Next track",{u.p?.seekToNextMediaItem()})
     }
-    Box(Modifier.fillMaxWidth().height(2.dp).background(Paper.copy(alpha=.16f))){
+    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(3.dp).background(Paper.copy(alpha=.16f))){
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(LocalProgress.current))
     }
     }

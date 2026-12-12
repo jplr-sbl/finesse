@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.*
 
 fun Ui.match(r: ResultTrack): Song? {
@@ -104,27 +106,35 @@ fun SearchScreen(u: Ui) {
                 singleLine = true,
                 shape = Round,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Paper, unfocusedContainerColor = Paper,
-                    focusedTextColor = Ink, unfocusedTextColor = Ink,
-                    focusedPlaceholderColor = Ink.copy(alpha=.70f), unfocusedPlaceholderColor = Ink.copy(alpha=.70f),
+                    focusedContainerColor = LocalPanel.current, unfocusedContainerColor = LocalPanel.current,
+                    focusedTextColor = Paper, unfocusedTextColor = Paper,
+                    focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted,
                     focusedBorderColor = LocalAccent.current, unfocusedBorderColor = Color.Transparent,
-                    cursorColor = Ink,
+                    cursorColor = LocalAccent.current,
                 ),
                 trailingIcon = {
-                    if (u.query.isNotEmpty()) TextButton({ u.query = "" }) { Text("Clear", color = Ink) }
+                    if (u.query.isNotEmpty()) TextButton({ u.query = "" }) { Text("Clear", color = Paper) }
                 },
-                leadingIcon = { Glyph("search", null, Modifier.size(20.dp),Ink) },
+                leadingIcon = { Glyph("search", null, Modifier.size(20.dp),Paper) },
                 placeholder = { Text("Songs, artists, albums…") },
             )
-            TextButton({u.advancedSearch()}){Text("Filters and saved searches")}
-            Toggle("Include online catalog", online) { u.lib.set("online", it) }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ u.advancedSearch() }, Modifier.semantics { contentDescription = "Filters and saved searches" }) {
+                    Glyph("settings", null, Modifier.size(18.dp), LocalAccent.current)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (filters.length() == 0) "Filters" else "Filters (${filters.length()})")
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("Online", color = Muted, fontSize = 14.sp)
+                Switch(online, { u.lib.set("online", it) }, Modifier.padding(start = 8.dp))
+            }
         }
         if (q.isEmpty() && filters.length()==0)
             item {
                 Heading("Browse your music", Modifier.padding(vertical = 12.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                     val covers=remember(u.library){u.library.filter{!it.online && it.art.isNotBlank()}.distinctBy{it.albumKey}.take(4)}
-                    val swatches=listOf(Color(0xffb12e62),Color(0xff00695c),Color(0xff6841b0),Color(0xffad491a))
+                    val swatches=listOf(Color(0xffc6b6ff),Color(0xffaff1ca),Color(0xffffbacd),Color(0xffb5dfff))
                     listOf("Albums","Artists","Genres","Folders").chunked(2).forEachIndexed { row,pair ->
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             pair.forEachIndexed { col,name ->

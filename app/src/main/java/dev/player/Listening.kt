@@ -42,7 +42,7 @@ fun NowPlayingArtwork(u: Ui) {
     ) {
         val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
         val artwork:@Composable ()->Unit = {
-            SleeveStage(s,if(studio)(maxArt*.75f).toInt() else maxArt,hue)
+            SleeveStage(s,if(studio)(maxArt*.75f).toInt() else maxArt,hue,player.isPlaying)
         }
         if(!controlsFirst) artwork()
         if(u.c.optBoolean("visualizer")) Waveform(u)
@@ -54,8 +54,8 @@ fun NowPlayingArtwork(u: Ui) {
                     Modifier.clickable {
                         u.openGroup("Artists", s.artist, s.artist.ifBlank { "Unknown artist" })
                     },
-                    color = Paper,
-                    fontSize = 18.sp,
+                    color = LocalAccent.current,
+                    fontSize = 16.sp, maxLines = 1,
                 )
                 Text(
                     s.album.ifBlank { "Unknown album" },
@@ -63,15 +63,10 @@ fun NowPlayingArtwork(u: Ui) {
                         u.openGroup("Albums", s.albumKey, s.album.ifBlank { "Unknown album" })
                     },
                     color = Muted,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp, maxLines = 1,
                 )
             }
-            Tool(
-                "heart",
-                "Toggle favorite",
-                { u.lib.toggle("favorites", s.id) },
-                if (s.id in u.c.arr("favorites").strings()) LocalAccent.current else Muted,
-            )
+            LibraryHeart(u, s)
         }
         Column {
             SeekWithWaveform(
@@ -126,7 +121,7 @@ fun NowPlayingArtwork(u: Ui) {
             val buttons =
                 u.c.arr("shortcuts").strings().ifEmpty { listOf("Tools", "Playlist", "Details") }
             buttons.forEach { label ->
-                TextButton({
+                FilledTonalButton({
                     when (label) {
                         "Queue" -> u.nav(Page("Queue"))
                         "Lyrics" -> u.lyrics(s)
@@ -138,7 +133,7 @@ fun NowPlayingArtwork(u: Ui) {
                     Text(label)
                 }
             }
-            Tool("more", "Track options", { u.songMenu(s) })
+
         }
         Row {
             val jump=u.c.optInt("jumpSeconds",15)
@@ -210,13 +205,16 @@ fun LyricsContent(u: Ui,s: Song, fullPage: Boolean = false) {
         }
     }
     val lyricRow: @Composable (Int, Lyric) -> Unit = { i, line ->
+        val lineColor by androidx.compose.animation.animateColorAsState(
+            if (i == active) LocalAccent.current else Muted.copy(alpha = if (i < active) .65f else 1f),
+            label = "Lyric focus")
         Text(
             line.words.ifBlank { "♪" },
             Modifier.fillMaxWidth().clickable {
                 u.p?.seekTo((line.at + offset).coerceAtLeast(0L))
                 following = true
             }.padding(vertical = 8.dp),
-            color = if (i == active) LocalAccent.current else Muted,
+            color = lineColor,
             fontWeight = if (i == active) FontWeight.Black else FontWeight.Bold,
             fontSize = if (i == active) 27.sp else 23.sp,
             lineHeight = 32.sp
@@ -355,6 +353,7 @@ fun QueueScreen(u: Ui) {
         }
     }
     fun clear() {
+        val resume = player.playWhenReady
         val old = items
         val start = player.currentMediaItemIndex
         val pos = player.currentPosition
@@ -363,42 +362,49 @@ fun QueueScreen(u: Ui) {
             if (old.isNotEmpty()) {
                 player.setMediaItems(old, start.coerceIn(old.indices), pos)
                 player.prepare()
+                player.playWhenReady = resume
             }
         }
     }
     LazyColumn(state = listState) {
         item {
-            Heading("Up next")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Heading("Up next", Modifier.weight(1f))
+                Tool("lists", "Saved queues", { u.savedQueues() })
+                Tool("more", "Queue options", {
+                    u.menu("Queue options") {
+                        u.service?.let { svc ->
+                            Toggle("Autoplay", svc.sessionAutoplay) { svc.sessionAutoplay = it }
+                        }
+                        if (count > 0) {
+                            Action("Save as playlist", {
+                                u.ask("Save queue as playlist") { name -> u.lib.playlist(name, items.map { it.mediaId }) }
+                            })
+                            Action("Clear queue", { u.dialog = null; clear() })
+                        }
+                    }
+                })
+            }
             if (currentIndex in items.indices) {
-                val now = items[currentIndex].mediaMetadata
-                Line(now.title?.toString().orEmpty(), bold = true)
-                if (!player.shuffleModeEnabled) {
-                    Line(trackCount(count - currentIndex - 1) + " remaining", color = Muted)
+                val now = items[currentIndex]
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).background(LocalPanel.current, Round)
+                    .clickable {
+                        query = ""
+                        scope.launch { withFrameNanos { }; listState.scrollToItem(currentIndex + 2) }
+                    }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Cover(u.find(now.mediaId), Modifier.size(54.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Caps(if (player.isPlaying) "Playing" else "Paused", color = LocalAccent.current)
+                        Line(now.mediaMetadata.title?.toString().orEmpty(), bold = true)
+                        Line(if (player.shuffleModeEnabled) "Shuffle · ${trackCount(count)}"
+                            else trackCount(count - currentIndex - 1) + " remaining", color = Muted)
+                    }
+                    BigPlay(player.isPlaying, { u.pause() }, 46)
                 }
                 items.getOrNull(player.nextMediaItemIndex)?.mediaMetadata?.title?.let {
-                    Line("Next · $it", color = LocalAccent.current)
+                    Line("Next  ·  $it", Modifier.padding(bottom = 12.dp), Muted)
                 }
-                TextButton({ query = ""; scope.launch { withFrameNanos { }; listState.scrollToItem(currentIndex + 1) } }) {
-                    Text("Jump to current track")
-                }
-            }
-            TextButton({u.savedQueues()}){Text("Saved queues")}
-            u.service?.let{svc-> Toggle("Allow autoplay this session",svc.sessionAutoplay){svc.sessionAutoplay=it}}
-            if(u.p?.mediaItemCount==1) Hint("Add songs or let autoplay continue when this track ends.")
-            Caps(trackCount(count))
-            Row {
-                TextButton(
-                    {
-                        u.ask("Save queue as playlist") {
-                            u.lib.playlist(it, items.map { m -> m.mediaId })
-                        }
-                    },
-                    enabled = count > 0,
-                ) {
-                    Text("Save playlist")
-                }
-                TextButton({ clear() }, enabled = count > 0) { Text("Clear queue") }
-            }
+            } else Hint("Play a song or load a saved queue.")
         }
         item {
             if (count > 1 || query.isNotEmpty()) {

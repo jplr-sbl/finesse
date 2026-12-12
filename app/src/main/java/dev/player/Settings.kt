@@ -49,11 +49,16 @@ fun Settings(u: Ui) {
     val c = u.c
     val theme = c.optString("theme", "Sleeve")
     val status by u.lib.progress.collectAsState()
-    LazyColumn(
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Playback") }
+    val groups = listOf("Playback", "Appearance", "Folders", "Online", "Backup")
+    Column {
+        Pills(groups, section) { section = it }
+        key(section) {
+        LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        item {
+        if (section == "Playback") item {
             Heading("Listening")
             Action("Listening modes",{u.listeningModes()},c.str("activeMode"))
             Action("Library cleanup",{u.nav(Page("Library cleanup"))})
@@ -68,6 +73,9 @@ fun Settings(u: Ui) {
             ScanReport(u)
             Toggle("Smart shuffle · space artists and recent tracks",c.optBoolean("smartShuffle",true)){u.lib.set("smartShuffle",it)}
             Toggle("Smart autoplay after the queue",c.optBoolean("autoplay",true)){u.lib.set("autoplay",it)}
+        }
+        if (section == "Appearance") {
+        item {
             Heading("Appearance")
             BackgroundSettings(u)
             Pills(listOf("Sleeve", "OLED", "Studio"), theme) { v ->
@@ -265,7 +273,8 @@ fun Settings(u: Ui) {
                 },
             )
         }
-        item {
+        }
+        if (section == "Folders") item {
             Heading("Music folders")
             val roots = c.arr("roots").strings()
             roots.forEach { root ->
@@ -294,7 +303,7 @@ fun Settings(u: Ui) {
             }
             if (status.isNotEmpty()) Hint(status)
         }
-        item {
+        if (section == "Online") item {
             Heading("Online music")
             Toggle("Search online catalog", c.optBoolean("online")) { u.lib.set("online", it) }
             Toggle("Stream only on Wi-Fi", c.optBoolean("wifiOnly")) { u.lib.set("wifiOnly", it) }
@@ -327,7 +336,7 @@ fun Settings(u: Ui) {
                 if (c.str("jamendo").isEmpty()) "Client ID required" else "Client ID configured",
             )
         }
-        item {
+        if (section == "Backup") item {
             Heading("Backup")
             Hint(
                 "Back up playlists, favorites, pins, preferences, custom covers and recording matches. Keep a separate copy of your audio files."
@@ -338,5 +347,7 @@ fun Settings(u: Ui) {
             )
             Action("Preview or restore backup",{u.chooseBackup()})
         }
+    }
+}
     }
 }

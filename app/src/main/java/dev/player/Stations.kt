@@ -1,6 +1,7 @@
 package dev.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -57,9 +58,15 @@ fun Stations(u: Ui, local: List<Song>) {
             return@Column
         }
         val covers = remember(tracks) { tracks.distinctBy { it.albumKey }.take(4) }
+        val shade by androidx.compose.animation.animateColorAsState(
+            when (mode) {
+                "Deep cuts" -> Color(0xff26233c)
+                "Fresh finds" -> Color(0xff143b33)
+                else -> Color(0xff402335)
+            }, label = "Station theme")
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(LocalPanel.current)
+                .background(shade)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -77,7 +84,21 @@ fun Stations(u: Ui, local: List<Song>) {
                     }
                 }
             }
-            tracks.take(3).forEach { Line(it.title + " · " + it.artist, color = Paper) }
+            androidx.compose.animation.Crossfade(tracks, label = "Remix") { preview ->
+                Column {
+                    preview.take(3).forEach { song ->
+                        Row(Modifier.fillMaxWidth().clickable { u.play(preview, song) }.padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Cover(song, Modifier.size(36.dp), 110, 8)
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Line(song.title, bold = true)
+                                Line(song.artist, color = Muted)
+                            }
+                            Glyph("play", null, Modifier.size(18.dp), Paper)
+                        }
+                    }
+                }
+            }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button({ u.playOrdered(tracks) }) { Text("Play") }
                 TextButton({
