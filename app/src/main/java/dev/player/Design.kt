@@ -25,15 +25,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 val Paper = Color(0xfffafafa)
-val Muted = Color(0xffb3b3b3)
-val Panel = Color(0xff242424)
+val Muted = Color(0xffafb1bf)
+val Panel = Color(0xff202229)
 val Peach = Color(0xffffb583)
-val Bg = Color(0xff101010)
-val Ink = Color(0xff101310)
+val Bg = Color(0xff101116)
+val Ink = Color(0xff171315)
 val Round = RoundedCornerShape(8.dp)
 val accents =
     listOf(
-        Color(0xff35dc78),
+        Color(0xffffb06c),
         Color(0xffbadfa5),
         Color(0xffb7c4ff),
         Color(0xffedb7dc),
@@ -157,9 +157,9 @@ fun Heading(s: String, mod: Modifier = Modifier) {
         s,
         mod,
         color = Paper,
-        fontSize = 30.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-1).sp,
+        fontSize = 24.sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-.65).sp,
         fontWeight = FontWeight.ExtraBold,
     )
 }
@@ -259,7 +259,7 @@ fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
             Surface(
                 onClick = { action(v) },
                 shape = CircleShape,
-                color = if (on) Paper else LocalPanel.current,
+                color = if (on) LocalAccent.current else LocalPanel.current,
             ) {
                 Text(
                     v,

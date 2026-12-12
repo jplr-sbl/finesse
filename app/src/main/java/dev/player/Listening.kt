@@ -32,12 +32,13 @@ fun NowPlayingArtwork(u: Ui) {
     var drag by remember(s.id) { mutableStateOf<Float?>(null) }
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
-    val maxArt = u.c.optInt("artSize", 340)
+    val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 416).coerceAtLeast(164))
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(hue,Color.Transparent)),RoundedCornerShape(18.dp))
+            .padding(top = 6.dp)
             .verticalScroll(rememberScrollState()).padding(horizontal=10.dp),
-        verticalArrangement = Arrangement.spacedBy(if (studio) 6.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (studio) 5.dp else 8.dp),
     ) {
         val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
         val artwork:@Composable ()->Unit = {
@@ -45,13 +46,9 @@ fun NowPlayingArtwork(u: Ui) {
         }
         if(!controlsFirst) artwork()
         if(u.c.optBoolean("visualizer")) Waveform(u)
-        Caps(
-            if (s.online) "Streaming · Jamendo"
-            else "On device" + if (studio && s.mime.isNotBlank()) " · " + s.mime else ""
-        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(s.title,color=Paper,fontSize=30.sp,lineHeight=32.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
+                Text(s.title,color=Paper,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,fontSize=26.sp,lineHeight=29.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
                 Text(
                     s.artist.ifBlank { "Unknown artist" },
                     Modifier.clickable {
@@ -127,7 +124,7 @@ fun NowPlayingArtwork(u: Ui) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val buttons =
-                u.c.arr("shortcuts").strings().ifEmpty { listOf("Queue", "Lyrics", "Tools") }
+                u.c.arr("shortcuts").strings().ifEmpty { listOf("Tools", "Playlist", "Details") }
             buttons.forEach { label ->
                 TextButton({
                     when (label) {
@@ -150,6 +147,20 @@ fun NowPlayingArtwork(u: Ui) {
             TextButton({u.bookmarks(s)}){Text("Bookmarks")}
         }
         if(controlsFirst) artwork()
+        val next = player.nextMediaItemIndex
+        if (next in 0 until player.mediaItemCount) {
+            val upcoming = player.getMediaItemAt(next)
+            Row(Modifier.fillMaxWidth().background(LocalPanel.current, Round)
+                .clickable { u.nav(Page("Queue")) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Cover(u.find(upcoming.mediaId), Modifier.size(44.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Caps("Up next", color = LocalAccent.current)
+                    Line(upcoming.mediaMetadata.title?.toString().orEmpty(), bold = true)
+                }
+                Tool("next", "Skip to next song", { player.seekToNextMediaItem() })
+            }
+        }
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -333,6 +344,16 @@ fun QueueScreen(u: Ui) {
     val currentIndex = player.currentMediaItemIndex
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var query by rememberSaveable { mutableStateOf("") }
+    val matches = remember(items, query) {
+        val words = fold(query).split(" ").filter(String::isNotEmpty)
+        items.indices.filter { index ->
+            val meta = items[index].mediaMetadata
+            words.isEmpty() || fold("${meta.title} ${meta.artist} ${meta.albumTitle}").let { tags ->
+                words.all { it in tags }
+            }
+        }
+    }
     fun clear() {
         val old = items
         val start = player.currentMediaItemIndex
@@ -357,7 +378,7 @@ fun QueueScreen(u: Ui) {
                 items.getOrNull(player.nextMediaItemIndex)?.mediaMetadata?.title?.let {
                     Line("Next · $it", color = LocalAccent.current)
                 }
-                TextButton({ scope.launch { listState.scrollToItem(currentIndex + 1) } }) {
+                TextButton({ query = ""; scope.launch { withFrameNanos { }; listState.scrollToItem(currentIndex + 1) } }) {
                     Text("Jump to current track")
                 }
             }
@@ -379,14 +400,25 @@ fun QueueScreen(u: Ui) {
                 TextButton({ clear() }, enabled = count > 0) { Text("Clear queue") }
             }
         }
-        itemsIndexed(items) { index, item ->
+        item {
+            if (count > 1 || query.isNotEmpty()) {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                    singleLine = true, shape = Round, placeholder = { Text("Find in queue") },
+                    leadingIcon = { Glyph("search", null, Modifier.size(20.dp), Muted) },
+                    trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("Clear") } })
+                if (matches.isEmpty()) Hint("No queued songs match.")
+            }
+        }
+        items(matches) { index ->
+            val item = items[index]
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 var distance by remember { mutableFloatStateOf(0f) }
                 Box(
-                    Modifier.size(38.dp).pointerInput(index, count) {
+                    Modifier.size(38.dp).pointerInput(index, count, query) {
+                        if (query.isNotBlank()) return@pointerInput
                         detectDragGesturesAfterLongPress(
                             onDragStart = { distance = 0f },
                             onDragEnd = {
@@ -404,7 +436,8 @@ fun QueueScreen(u: Ui) {
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Glyph("library", "Hold and drag to reorder", Modifier.size(16.dp), Muted)
+                    if (query.isBlank()) Glyph("library", "Hold and drag to reorder", Modifier.size(16.dp), Muted)
+                    else Text((index + 1).toString(), color = Muted, fontSize = 12.sp)
                 }
                 val s = u.find(item.mediaId)
                 Cover(s, Modifier.size(40.dp))

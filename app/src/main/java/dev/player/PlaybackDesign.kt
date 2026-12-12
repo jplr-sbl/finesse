@@ -17,14 +17,14 @@ import androidx.compose.ui.unit.*
 fun PlayerDock(u:Ui){
     val tabs=mainTabs.filter{it !in u.c.arr("hiddenTabs").strings()}
     val icons=mapOf("Home" to "home","Library" to "library","Playlists" to "lists","Search" to "search")
-    Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Bg.copy(alpha=.93f),Color.Black))).padding(vertical=4.dp)){
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical=4.dp)){
         tabs.forEach{title->
             val active=u.page.name==title
-            val ink by animateColorAsState(if(active)Paper else Muted,label="Navigation")
+            val ink by animateColorAsState(if(active)LocalAccent.current else Muted,label="Navigation")
             Column(Modifier.weight(1f).semantics{selected=active}.clickable(role=Role.Tab){u.tab(title)}.heightIn(min=54.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                 Glyph(icons.getValue(title),null,Modifier.size(if(active)25.dp else 23.dp),ink)
                 Text(title,color=ink,fontSize=11.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
-                Box(Modifier.width(13.dp).height(2.dp).background(if(active)LocalAccent.current else Color.Transparent,CircleShape))
+
             }
         }
     }

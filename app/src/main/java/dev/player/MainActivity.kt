@@ -9,7 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
@@ -109,6 +110,7 @@ class Ui(
     var dialogTitle by mutableStateOf("")
     val snack = SnackbarHostState()
     var ambiguous by mutableStateOf(emptySet<String>())
+    var station by mutableStateOf<List<String>>(emptyList())
     var query by mutableStateOf("")
     var group by mutableStateOf("Songs")
     var replaceRoot: String? = null
@@ -427,7 +429,7 @@ fun App(activity: MainActivity, lib: Library) {
                     secondary = accent,
                     onSecondary=Ink, tertiary=Paper, onTertiary=Ink,
                     primaryContainer=accent, onPrimaryContainer=Ink,
-                    secondaryContainer=Color(0xff303530), onSecondaryContainer=Paper,
+                    secondaryContainer=panel, onSecondaryContainer=Paper,
                     surfaceVariant=Color(0xff272727), onSurfaceVariant=Muted,
                     surfaceContainer=panel,surfaceContainerHigh=Color(0xff292929),
                     surfaceContainerHighest=Color(0xff343434), outline=Color(0xff686868),
@@ -451,7 +453,7 @@ fun App(activity: MainActivity, lib: Library) {
                 contentWindowInsets = WindowInsets(0),
                 snackbarHost = { SnackbarHost(u.snack) },
                 bottomBar = {
-                    Column(Modifier.background(Brush.verticalGradient(listOf(bg.copy(alpha=.80f),bg)))) {
+                    Column(Modifier.background(bg)) {
                         if (u.current != null && u.page.name != "Now playing") Mini(u)
                         if (u.page.name in mainTabs) PlayerDock(u)
                     }
@@ -459,21 +461,34 @@ fun App(activity: MainActivity, lib: Library) {
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                     Row(
-                        Modifier.fillMaxWidth().height(48.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 58.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (u.stack.size > 1) Tool("back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
-                        else {
-                            Box(Modifier.size(28.dp).background(accent,CircleShape),contentAlignment=Alignment.Center){Glyph("disk",null,Modifier.size(19.dp),Ink)}
-                            Spacer(Modifier.width(8.dp))
-                        }
+                        val rootPage = u.stack.size == 1
                         Text(
-                            if (u.stack.size > 1) u.page.name else "Player",
+                            when {
+                                rootPage && u.page.name == "Home" -> "Listen now"
+                                u.page.name == "Collection" -> u.page.kind
+                                else -> u.page.name
+                            },
                             Modifier.weight(1f),
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-.8).sp,
+                            fontSize = if (rootPage) 30.sp else 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-.9).sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
+                        if (u.page.name == "Home") {
+                            Tool("more", "Home options", {
+                                u.menu("Home options") {
+                                    Action("Edit home", { u.homeEditor() })
+                                    Action("Listening modes", { u.listeningModes() })
+                                    Action("Listening recap", { u.nav(Page("Listening recap")) })
+                                    Action("Add music folder", { u.dialog = null; u.pickFolder() })
+                                }
+                            })
+                        }
                         if (u.page.name != "Settings")
                             Tool("settings", "Settings", { u.nav(Page("Settings")) })
                     }
@@ -499,6 +514,7 @@ fun App(activity: MainActivity, lib: Library) {
                     holder.SaveableStateProvider(u.page.toString()) {
                         when (u.page.name) {
                             "Mix Builder" -> MixDesk(u)
+                            "Station" -> StationPage(u)
                             "Home" -> Home(u)
                             "Library",
                             "Collection" -> LibraryScreen(u)
@@ -541,20 +557,35 @@ fun Mini(u: Ui) {
     val s = u.current ?: return
     val tick = u.ticker
     val expanded=u.c.str("miniLayout")=="Expanded"
-    val tint = sleeveColor(s,LocalAccent.current).copy(alpha=.70f)
     val player = u.p
     val fraction = ((player?.currentPosition ?: 0L).toFloat() / (player?.duration ?: 1L).coerceAtLeast(1L)).coerceIn(0f,1f)
     Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).pointerInput(s.id){
-        var dy=0f
-        detectVerticalDragGestures(onDragStart={dy=0f},onDragEnd={if(dy < -34.dp.toPx())u.nav(Page("Now playing"))}){change,delta->change.consume();dy+=delta}
-    }.clip(RoundedCornerShape(10.dp)).background(LocalPanel.current).background(Brush.horizontalGradient(listOf(tint,tint.copy(alpha=.18f))))){
+        var dx = 0f
+        var dy = 0f
+        detectDragGestures(
+            onDragStart = { dx = 0f; dy = 0f },
+            onDragEnd = {
+                val horizontal = kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                when {
+                    !horizontal && dy < -34.dp.toPx() -> u.nav(Page("Now playing"))
+                    horizontal && dx < -52.dp.toPx() && player?.hasNextMediaItem() == true -> player.seekToNextMediaItem()
+                    horizontal && dx > 52.dp.toPx() -> player?.seekToPrevious()
+                }
+            }
+        ) { change, delta ->
+            change.consume()
+            dx += delta.x
+            dy += delta.y
+        }
+    }.clip(RoundedCornerShape(10.dp)).background(LocalPanel.current)){
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }
-            .padding(start = 8.dp),
+            .semantics { contentDescription = "Open now playing" }
+            .padding(start = 8.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(s, Modifier.size(if(expanded)54.dp else 40.dp))
+        Cover(s, Modifier.size(if(expanded)54.dp else 46.dp))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Line(s.title, bold = true)
             Line(s.artist.ifBlank { "Unknown artist" }, color = Muted)

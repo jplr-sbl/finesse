@@ -96,9 +96,7 @@ fun SearchScreen(u: Ui) {
     val artists=remember(local){local.filter{it.artist.isNotBlank()}.groupBy{it.artist}.entries.sortedBy{it.key.lowercase()}}
     LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
         item {
-            Heading("Search")
-            TextButton({u.advancedSearch()}){Text("Filters and saved searches")}
-            Spacer(Modifier.height(10.dp))
+
             OutlinedTextField(
                 u.query,
                 { u.query = it },
@@ -118,11 +116,12 @@ fun SearchScreen(u: Ui) {
                 leadingIcon = { Glyph("search", null, Modifier.size(20.dp),Ink) },
                 placeholder = { Text("Song, artist, album or filename") },
             )
+            TextButton({u.advancedSearch()}){Text("Filters and saved searches")}
             Toggle("Include online catalog", online) { u.lib.set("online", it) }
         }
         if (q.isEmpty() && filters.length()==0)
             item {
-                Heading("Browse your music")
+                Heading("Browse your music", Modifier.padding(vertical = 12.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                     val covers=remember(u.library){u.library.filter{!it.online && it.art.isNotBlank()}.distinctBy{it.albumKey}.take(4)}
                     val swatches=listOf(Color(0xffb12e62),Color(0xff00695c),Color(0xff6841b0),Color(0xffad491a))
@@ -137,7 +136,28 @@ fun SearchScreen(u: Ui) {
                 }
             }
         if(q.isNotEmpty())item{
-            Pills(listOf("Songs","Albums","Artists"),resultType){resultType=it}
+            Pills(listOf("Songs","Albums","Artists","Playlists"),resultType){resultType=it}
+        }
+        if (q.isNotEmpty() && resultType == "Playlists") {
+            val lists = u.c.obj("lists")
+            val matches = lists.keys().asSequence().filter { id ->
+                fold(q) in fold(lists.obj(id).str("name"))
+            }.sortedBy { lists.obj(it).str("name").lowercase() }.toList()
+            if (matches.isEmpty()) item { Hint("No playlist names match this search.") }
+            items(matches, key = { "playlist-$it" }) { id ->
+                val playlist = lists.obj(id)
+                val name = playlist.str("name")
+                val tracks = remember(playlist, u.library, u.c) { u.playlistTracks(playlist) }
+                Row(Modifier.fillMaxWidth().clickable { u.openGroup("Playlist", id, name) }
+                    .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlaylistCover(u, playlist, Modifier.size(58.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Line(name, bold = true)
+                        Line("${tracks.size} tracks", color = Muted)
+                    }
+                }
+            }
+            return@LazyColumn
         }
         if(q.isNotEmpty() && resultType!="Songs"){
             val groups=if(resultType=="Albums")albums else artists
@@ -152,7 +172,17 @@ fun SearchScreen(u: Ui) {
             }
             return@LazyColumn
         }
-        if(q.isNotEmpty())item{Caps("On device · ${merged.size}")}
+        if (q.isNotEmpty() || filters.length() > 0) item {
+            val playable = merged.filter { it.available && !it.online }
+            Caps("On device · ${merged.size}")
+            if (playable.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    TextButton({ u.playOrdered(playable.shuffled()) }) { Text("Shuffle results") }
+                    TextButton({ u.queue(playable, true) }) { Text("Play next") }
+                    TextButton({ u.chooseList(playable.map { it.id }) }) { Text("Add to playlist") }
+                }
+            } else if (q.isEmpty()) Hint("No tracks match these filters.")
+        }
         items(merged,key={it.id}){song->SongRow(u,song,merged)}
         if (busy)
             item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp)) }

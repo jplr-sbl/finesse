@@ -9,7 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -46,17 +47,19 @@ fun Stations(u: Ui, local: List<Song>) {
     }
     if (local.none { it.available }) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading("Instant stations")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Heading("Instant stations", Modifier.weight(1f))
+            TextButton({ variation++ }, enabled = tracks.size > 1) { Text("Remix") }
+        }
         Pills(stationNames, mode) { mode = it; variation = 0 }
         if (tracks.isEmpty()) {
             Hint("Your most-played tracks appear here after you listen.")
             return@Column
         }
         val covers = remember(tracks) { tracks.distinctBy { it.albumKey }.take(4) }
-        val tint = sleeveColor(covers.first(), Color(0xff564685))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(Brush.horizontalGradient(listOf(tint, Color(0xff202024))))
+                .background(LocalPanel.current)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -75,10 +78,14 @@ fun Stations(u: Ui, local: List<Song>) {
                 }
             }
             tracks.take(3).forEach { Line(it.title + " · " + it.artist, color = Paper) }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button({ u.playOrdered(tracks) }) { Text("Play") }
+                TextButton({
+                    u.station = tracks.map { it.id }
+                    u.nav(Page("Station", label = mode))
+                }) { Text("View & edit") }
                 TextButton({ u.queue(tracks, true) }) { Text("Play next", color = Paper) }
-                TextButton({ variation++ }) { Text("Remix", color = Paper) }
+
             }
         }
     }

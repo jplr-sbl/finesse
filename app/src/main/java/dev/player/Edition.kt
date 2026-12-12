@@ -15,15 +15,16 @@ import org.json.JSONObject
 
 @Composable
 fun RecordBanner(song:Song?, title:String, subtitle:String, tint:Color, open:()->Unit) {
-    val ink=sleeveColor(song,tint)
-    Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(12.dp)).background(ink).clickable(onClick=open)){
-        Box(Modifier.align(Alignment.CenterEnd).size(164.dp)){Cover(song,Modifier.fillMaxSize(),420,0)}
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(ink,ink.copy(alpha=.94f),Color.Transparent))))
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.68f).padding(18.dp)){
-            Text(title,color=Color.White,fontSize=30.sp,lineHeight=31.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp)
-            Spacer(Modifier.height(7.dp))
-            Text(subtitle,color=Color.White,fontSize=13.sp,lineHeight=16.sp,maxLines=3)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(LocalPanel.current)
+        .clickable(onClick = open).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(70.dp).background(tint, Round), contentAlignment = Alignment.Center) {
+            Cover(song, Modifier.size(54.dp), 160, 5)
         }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, color = Paper, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 13.sp, lineHeight = 17.sp)
+        }
+        Glyph("plus", null, Modifier.size(20.dp), LocalAccent.current)
     }
 }
 

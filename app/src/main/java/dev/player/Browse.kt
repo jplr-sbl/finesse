@@ -33,16 +33,14 @@ fun Home(u: Ui) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 18.dp),
     ) {
-        item {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Heading("Home",Modifier.weight(1f))
-                TextButton({u.homeEditor()}){Text("Edit")}
-                TextButton({u.listeningModes()}){Text(u.c.str("activeMode").ifBlank{"Modes"})}
-            }
+        if (local.isEmpty()) {
+            item { WelcomeLibrary(u, progress) }
+            return@LazyColumn
         }
+        item { QuickPlay(u, local) }
         val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
         for(shelf in shown) when(shelf){
-                "Record shelf" -> item { RecordShelf(u,local) }
+                "Record shelf" -> item { Column { RecordShelf(u,local) } }
         "Instant stations" -> item { Stations(u, local) }
         "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
         "Weekly rewind" -> item { Column { WeeklyShelf(u) } }
@@ -155,16 +153,7 @@ fun Home(u: Ui) {
             }
         }
         }
-        if(hero==null) item {
-            Button({u.pickFolder()}) { Text("Add folder") }
-        }
         if (progress.isNotBlank()) item { Hint(progress) }
-        if (local.isEmpty())
-            item {
-                Hint(
-                    "Choose the Music folder on your phone or SD card. Your songs and their covers will appear here."
-                )
-            }
 
     }
 }
@@ -430,7 +419,7 @@ fun LibraryScreen(u: Ui) {
     LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Heading(label, Modifier.weight(1f))
+                if (sub) Heading(label, Modifier.weight(1f)) else Line("${local.size} tracks", Modifier.weight(1f), Muted)
                 if (sub)
                     Tool(
                         "plus",
@@ -482,8 +471,7 @@ fun LibraryScreen(u: Ui) {
         if(sub && kind=="Albums" && visible.isNotEmpty())item{
             val album=visible.sortedWith(compareBy({it.disc},{it.track},{it.title}))
             val featured=album.firstOrNull{it.art.isNotEmpty()} ?: album.first()
-            val tint=sleeveColor(featured,Color(0xff354964))
-            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(tint,tint.copy(alpha=.12f))),RoundedCornerShape(10.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().background(LocalPanel.current,RoundedCornerShape(10.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
                 Cover(featured,Modifier.fillMaxWidth(.42f).aspectRatio(1f),480,4)
                 Column(Modifier.weight(1f).padding(start=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Caps(listOf(featured.year,featured.genre).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Album"})
@@ -672,7 +660,7 @@ fun Playlists(u: Ui) {
     LazyColumn {
         item {
             Row(verticalAlignment=Alignment.CenterVertically){
-                Heading("Playlists",Modifier.weight(1f))
+                Line("${lists.length()} playlists", Modifier.weight(1f), Muted)
                 FilledIconButton({u.ask("Playlist name"){u.lib.playlist(it,emptyList())}}){Glyph("plus","Create playlist",Modifier.size(20.dp),Ink)}
                 Tool("more","Playlist tools",{u.menu("Playlist tools"){
                     Action("New smart playlist",{u.smartPlaylist()})
@@ -681,7 +669,7 @@ fun Playlists(u: Ui) {
             }
             val favorites=u.c.arr("favorites").strings()
             Row(Modifier.fillMaxWidth().padding(vertical=10.dp).clickable{u.openGroup("Favorites","","Liked songs")},verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(68.dp).background(Brush.linearGradient(listOf(Color(0xff6041bf),Color(0xff93cbc4))),RoundedCornerShape(4.dp)),contentAlignment=Alignment.Center){Glyph("heart",null,Modifier.size(30.dp),Paper)}
+                Box(Modifier.size(68.dp).background(Color(0xff6652bb),RoundedCornerShape(4.dp)),contentAlignment=Alignment.Center){Glyph("heart",null,Modifier.size(30.dp),Paper)}
                 Column(Modifier.padding(start=14.dp)){Line("Liked songs",bold=true);Line("${favorites.size} tracks",color=Muted)}
             }
             Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}

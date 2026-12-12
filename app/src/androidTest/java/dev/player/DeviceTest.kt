@@ -133,6 +133,8 @@ class DeviceTest {
             }
             fun capture(name:String){
                 val directory=File(ctx.getExternalFilesDir(null),"screens").apply{mkdirs()}
+                ins.waitForIdleSync()
+                Thread.sleep(400)
                 val bitmap=ins.uiAutomation.takeScreenshot()
                 File(directory,"$name.png").outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
                 bitmap.recycle()
@@ -185,6 +187,13 @@ class DeviceTest {
                 p.pause()
                 p.seekTo(0, 3000)
             }
+            clickLabel("Open now playing")
+            waitForLabel("Playing")
+            capture("playing")
+            clickLabel("Queue")
+            waitForLabel("Find in queue")
+            capture("queue")
+            ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             val next = s.copy(id="next-"+s.id, title="Radio follow-up")
             lib.save(listOf(next))
             ins.runOnMainSync {

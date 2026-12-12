@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.*
 
-private val backgrounds = listOf("Aurora", "Midnight", "Ember", "Album glow", "Blurred artwork", "Photo", "Solid")
+private val backgrounds = listOf("Solid", "Aurora", "Midnight", "Ember", "Album glow", "Blurred artwork", "Photo")
 
 private fun backgroundMode(config: org.json.JSONObject): String =
     config.optString("backdrop", "Solid")
@@ -80,8 +80,7 @@ fun MixTile(title:String,subtitle:String,tracks:List<Song>,open:()->Unit){
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(color)){
             if(covers.size==4)Column{covers.chunked(2).forEach{pair->Row(Modifier.weight(1f)){pair.forEach{Cover(it,Modifier.weight(1f).fillMaxHeight(),200,0)}}}}
             else Cover(covers.firstOrNull(),Modifier.fillMaxSize(),320,0)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,color.copy(alpha=.18f),color))))
-            Text(title,Modifier.align(Alignment.BottomStart).padding(10.dp),color=Color.White,fontSize=21.sp,lineHeight=22.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Black,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(title,Modifier.align(Alignment.BottomStart).background(color).padding(8.dp),color=Color.White,fontSize=21.sp,lineHeight=22.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Black,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         Line(subtitle,Modifier.padding(top=7.dp),color=Muted)
     }

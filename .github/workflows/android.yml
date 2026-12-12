@@ -39,19 +39,20 @@ jobs:
           script: |
             mkdir -p interface-previews
             ./gradlew connectedDebugAndroidTest || (adb logcat -d -s AndroidRuntime:E ExoPlayerImplInternal:E AudioTrack:E; exit 1)
-            for screen in home album search filters; do adb pull "/sdcard/Download/player-ui-$screen.png" "interface-previews/$screen.png"; done
+            for screen in home album search filters playing queue; do adb pull "/sdcard/Download/player-ui-$screen.png" "interface-previews/$screen.png"; done
 
       - uses: actions/upload-artifact@v4
         with:
           name: Player-interface
           path: interface-previews/
       - name: Stage tested APK for release signing
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 2.2 stations and search'
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Ship Player 2.3'
         run: |
           mkdir -p .release
           cp app/build/outputs/apk/standalone/app-standalone-unsigned.apk .release/Player-unsigned.apk
           git config user.name 'Player build'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add .release/Player-unsigned.apk
+          cp -r interface-previews .release/
+          git add .release/Player-unsigned.apk .release/interface-previews
           git commit -m 'Stage tested unsigned Player APK'
           git push origin HEAD:refs/heads/apk-build-${GITHUB_SHA}
