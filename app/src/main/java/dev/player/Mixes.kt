@@ -14,15 +14,39 @@ import java.time.YearMonth
 import kotlin.random.Random
 
 private const val DAY = 86400000L
+// A playback checkpoint may straddle midnight on the first day of a month.
+fun addListeningTime(months: JSONObject, id: String, millis: Long, end: java.time.ZonedDateTime) {
+    var remaining = millis
+    var cursor = end
+    while (remaining > 0) {
+        val first = cursor.toLocalDate().withDayOfMonth(1).atStartOfDay(cursor.zone)
+        val inMonth = java.time.Duration.between(first, cursor).toMillis().coerceAtLeast(0)
+        val amount = minOf(remaining, inMonth)
+        if (amount > 0) {
+            val key = YearMonth.from(cursor).toString()
+            val tracks = months.obj(key)
+            val row = tracks.obj(id)
+            row.put("ms", row.optLong("ms") + amount)
+            tracks.put(id, row)
+            months.put(key, tracks)
+            remaining -= amount
+        }
+        if (remaining > 0) cursor = first.minusNanos(1)
+    }
+}
+
 fun Library.recordListening(id:String, millis:Long, start:Boolean=false, skip:Boolean=false, previous:String="") {
     if(id.isEmpty()) return
     val now=System.currentTimeMillis()
     edit { c ->
         val months=c.obj("months")
-        val month=YearMonth.now().toString()
+        val end = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+        addListeningTime(months, id, millis, end)
+        c.put("months", months)
+        if (!start && !skip) return@edit
+        val month = YearMonth.from(end).toString()
         val tracks=months.obj(month)
         val row=tracks.obj(id)
-        row.put("ms",row.optLong("ms")+millis)
         if(start) {
             row.put("starts",row.optInt("starts")+1)
             val last=c.obj("history").obj(id).optLong("at")
@@ -155,7 +179,7 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
             }
         }
     }
-    Action("Listening recap",{u.nav(Page("Listening recap"))},YearMonth.now().toString())
+    Action("Listening stats",{u.nav(Page("Stats"))},YearMonth.now().toString())
 }
 @Composable fun MixScreen(u:Ui){
     val mode=u.page.kind;val seed=u.find(u.page.key)
@@ -187,29 +211,5 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
                 Action("Hide from this mix",{val a=u.c.obj("hiddenPicks").arr(key);a.put(pick.song.id);u.lib.mapSet("hiddenPicks",key,a);u.dialog=null})
             }}){Text("Tune this mix")}
         }
-    }
-}
-@Composable fun Recap(u:Ui){
-    val months=u.c.obj("months")
-    var month by remember{mutableStateOf(YearMonth.now().toString())}
-    val data=months.obj(month)
-    val songs=u.library.filter{data.has(it.id)}
-    val top=songs.sortedByDescending{data.obj(it.id).optInt("starts")}
-    val artists=songs.groupBy{it.artist}.entries.sortedByDescending{(_,ss)->ss.sumOf{data.obj(it.id).optLong("ms")}}
-    val rediscovered=songs.maxByOrNull{data.obj(it.id).optLong("gap")}?.takeIf{data.obj(it.id).optLong("gap")>=7*DAY}
-    fun listen(list:List<Song>){val available=list.filter{it.available};available.firstOrNull()?.let{u.play(available,it)}}
-    LazyColumn{item{Heading("Your listening recap");Pills((months.keys().asSequence().toList()+YearMonth.now().toString()).distinct().sortedDescending(),month){month=it}
-        if(top.isEmpty())Hint("Your recap starts with your next play.")
-        else{Action(stamp(songs.sumOf{data.obj(it.id).optLong("ms")})+" listened",{listen(top)},"Play this month's music")
-            rediscovered?.let{Action("Biggest rediscovery · "+it.title,{listen(listOf(it))})}
-            Action("Share recap card",{
-                val minutes=songs.sumOf{data.obj(it.id).optLong("ms")}/60000
-                val duration=if(minutes>=60)"${minutes/60}h ${minutes%60}m" else "${minutes}m"
-                u.shareRecap(month,duration,top.first().title,artists.map{it.key.ifBlank{"Unknown artist"}})
-            })
-            Heading("Top artists")}}
-        items(artists.take(5)){(artist,list)->Action(artist.ifBlank{"Unknown artist"},{listen(list)})}
-        item{if(top.isNotEmpty())Heading("Most played")}
-        items(top.take(15)){SongRow(u,it,top,"${data.obj(it.id).optInt("starts")} plays")}
     }
 }

@@ -490,11 +490,13 @@ fun App(activity: MainActivity, lib: Library) {
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         if (u.page.name == "Home") {
+                            TextButton({ u.nav(Page("Stats")) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                Text("Stats", fontWeight = FontWeight.Bold)
+                            }
                             Tool("more", "Home options", {
                                 u.menu("Home options") {
                                     Action("Edit home", { u.homeEditor() })
                                     Action("Listening modes", { u.listeningModes() })
-                                    Action("Listening recap", { u.nav(Page("Listening recap")) })
                                     Action("Add music folder", { u.dialog = null; u.pickFolder() })
                                 }
                             })
@@ -547,7 +549,7 @@ fun App(activity: MainActivity, lib: Library) {
                             "Now playing" -> NowPlaying(u)
                             "Queue" -> QueueScreen(u)
                             "Mix" -> MixScreen(u)
-                            "Listening recap" -> Recap(u)
+                            "Stats" -> Stats(u)
                             "Library cleanup" -> Cleanup(u)
                             "Music Map" -> MusicMap(u)
                             "Listen Again" -> ListenAgain(u)

@@ -29,6 +29,23 @@ class DeviceTest {
     }
 
     @Test
+    fun statsSplitAtMidnightAndPreserveUnavailableSongs() {
+        val months = org.json.JSONObject()
+        val end = java.time.ZonedDateTime.parse("2026-01-01T00:00:04Z")
+        addListeningTime(months, "a", 10000, end)
+        addListeningTime(months, "a", 3600000, end.plusHours(1))
+        addListeningTime(months, "missing", 60000, end.plusHours(1))
+        val song = Song("a", "Example", "Test artist")
+        val library = mapOf("a" to song)
+        val all = listeningReport(months, "All time", library)
+        Assert.assertEquals(3670000L, all.rows.sumOf { it.ms })
+        Assert.assertEquals(2, all.rows.size)
+        Assert.assertEquals("1h 1m", listeningTime(all.rows.sumOf { it.ms }))
+        Assert.assertEquals(6000L, listeningReport(months, "2025-12", library).rows.single().ms)
+        Assert.assertEquals(3604000L, listeningReport(months, "2026-01", library).rows.first().ms)
+    }
+
+    @Test
     fun stationHonorsArtistSpacingAndLocalAvailability(){
         val seed=Song("seed","Seed","A")
         val pool=(0..59).map{Song("t$it","Track $it",('A'+it%6).toString())}
@@ -248,6 +265,17 @@ class DeviceTest {
             }
             Assert.assertTrue("Next track started at $adoptedPosition ms",adoptedPosition>=650L)
             ins.runOnMainSync { p.pause() }
+            clickLabel("Home")
+            clickLabel("Stats")
+            waitForLabel("Top artists")
+            clickLabel("All time")
+            waitForLabel("Transit Choir")
+            capture("stats")
+            clickLabel("Songs")
+            waitForLabel("Top songs")
+            clickLabel("Albums")
+            waitForLabel("Top albums")
+            ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             val list = lib.playlist("fixture", listOf(s.id))
             lib.toggle("favorites", s.id)
             val backup = ByteArrayOutputStream().also(lib::exportBackup).toByteArray()
