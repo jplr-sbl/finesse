@@ -477,13 +477,17 @@ fun App(activity: MainActivity, lib: Library) {
                         }
                         Text(
                             when {
-                                rootPage && u.page.name == "Home" -> "For you"
+                                rootPage && u.page.name == "Home" -> "Home"
                                 u.page.name == "Collection" -> u.page.kind
                                 else -> u.page.name
                             },
                             Modifier.weight(1f),
                             color = Paper,
-                            fontSize = if (rootPage) 32.sp else 19.sp,
+                            fontSize = when {
+                                u.page.name == "Home" -> 25.sp
+                                rootPage -> 32.sp
+                                else -> 19.sp
+                            },
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-.9).sp,
                             maxLines = 1,

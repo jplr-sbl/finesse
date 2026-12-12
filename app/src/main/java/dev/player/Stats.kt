@@ -117,6 +117,7 @@ fun Stats(u: Ui) {
     val current = YearMonth.now()
     var period by rememberSaveable { mutableStateOf(current.toString()) }
     var type by rememberSaveable { mutableStateOf("Artists") }
+    var chartOpen by rememberSaveable { mutableStateOf(false) }
     var byTime by rememberSaveable { mutableStateOf(true) }
     val end = if (period == ALL) current else YearMonth.parse(period)
     val label = if (period == ALL) ALL else end.format(monthFormat)
@@ -128,6 +129,14 @@ fun Stats(u: Ui) {
     val playable = rows.mapNotNull { it.song }.filter { it.available && it.uri.isNotBlank() && !it.online }
     val ranks = remember(rows, type, byTime) { rankings(rows, type, byTime) }
     val months = (report.monthly.keys + current).sortedDescending()
+    val topMonth = report.monthly.filterValues { it > 0 }.maxByOrNull { it.value }
+    val comparison = if (period == ALL) {
+        topMonth?.let { "Peak month · ${it.key.format(monthFormat)} · ${listeningTime(it.value)}" }
+    } else {
+        report.monthly[end.minusMonths(1)]?.takeIf { it > 0 }?.let { prior ->
+            "Previous month · ${listeningTime(prior)}"
+        }
+    }
     val list = rememberLazyListState()
     LaunchedEffect(period) { list.scrollToItem(0) }
     Column {
@@ -162,23 +171,35 @@ fun Stats(u: Ui) {
                 }
             })
         }
-        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(12.dp),
+        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(5.dp),
             contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
-                Column(Modifier.fillMaxWidth().background(LocalAccent.current, RoundedCornerShape(23.dp)).padding(17.dp)) {
+                Column(Modifier.fillMaxWidth().background(LocalAccent.current, RoundedCornerShape(23.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Caps("Time listened · $label", color = Ink)
-                    Text(listeningTime(total), color = Ink, fontSize = 40.sp, lineHeight = 46.sp,
+                    Text(listeningTime(total), color = Ink, fontSize = 36.sp, lineHeight = 40.sp,
                         letterSpacing = (-1.5).sp, fontWeight = FontWeight.Black)
                     Text(listOf(if (artists == 1) "1 artist" else "$artists artists", trackCount(rows.size),
                         startsLabel(rows.sumOf { it.starts })).joinToString("  ·  "), color = Ink, fontSize = 14.sp)
+                    if (comparison != null) Text(comparison, color = Ink, fontSize = 12.sp)
                 }
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Line("Monthly listening", Modifier.weight(1f), bold = true)
+                    TextButton({ chartOpen = !chartOpen }, Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
+                        Text("Monthly trend", color = Paper)
+                        Glyph(if (chartOpen) "up" else "down", null, Modifier.size(20.dp), Muted)
+                    }
                     if (playable.isNotEmpty()) TextButton({ u.playOrdered(playable.take(50)) }) { Text(if (playable.size >= 50) "Play top 50" else "Play top tracks") }
                 }
-                Trend(report, end, period) { period = it }
+                if (chartOpen) {
+                    Column {
+                        Trend(report, end, period) { period = it }
+                        val peak = report.monthly.filterKeys { it <= end && it > end.minusMonths(6) }.maxByOrNull { it.value }
+                        if (peak != null && peak.value > 0) {
+                            Hint("Busiest month in view · ${peak.key.format(monthFormat)} · ${listeningTime(peak.value)}")
+                        }
+                    }
+                }
             }
             if (rows.isEmpty()) item {
                 Hint("No listening time recorded for $label. Play a track or select another period. Time updates every 30 seconds and when you pause.")
