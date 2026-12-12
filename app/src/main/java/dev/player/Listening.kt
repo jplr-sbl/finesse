@@ -32,7 +32,7 @@ fun NowPlayingArtwork(u: Ui) {
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
     val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 415).coerceAtLeast(168))
+    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 441).coerceAtLeast(168))
     Column(
         Modifier.fillMaxSize()
             .padding(top = 6.dp)

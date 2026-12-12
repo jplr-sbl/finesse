@@ -221,8 +221,8 @@ class DeviceTest {
             clickLabel("Open now playing")
             waitForLabel("Playing")
             capture("playing")
-            ins.runOnMainSync { p.play() }
-            Thread.sleep(650)
+            ins.runOnMainSync { p.seekTo(0, 0L); p.play() }
+            Thread.sleep(750)
             capture("vinyl")
             ins.runOnMainSync { p.pause() }
             clickLabel("Live waveform")
