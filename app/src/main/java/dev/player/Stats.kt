@@ -174,13 +174,13 @@ fun Stats(u: Ui) {
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(5.dp),
             contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
-                Column(Modifier.fillMaxWidth().background(LocalAccent.current, RoundedCornerShape(23.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Caps("Time listened · $label", color = Ink)
-                    Text(listeningTime(total), color = Ink, fontSize = 36.sp, lineHeight = 40.sp,
+                Column(Modifier.fillMaxWidth().consoleSurface().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Caps("Time listened · $label", color = Paper)
+                    Text(listeningTime(total), fontFamily = DisplayFace, color = LocalAccent.current, fontSize = 36.sp, lineHeight = 40.sp,
                         letterSpacing = (-1.5).sp, fontWeight = FontWeight.Black)
                     Text(listOf(if (artists == 1) "1 artist" else "$artists artists", trackCount(rows.size),
-                        startsLabel(rows.sumOf { it.starts })).joinToString("  ·  "), color = Ink, fontSize = 14.sp)
-                    if (comparison != null) Text(comparison, color = Ink, fontSize = 12.sp)
+                        startsLabel(rows.sumOf { it.starts })).joinToString("  ·  "), color = Paper, fontSize = 14.sp)
+                    if (comparison != null) Text(comparison, color = Paper, fontSize = 12.sp)
                 }
             }
             item {

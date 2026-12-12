@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.*
 @Composable
 fun WelcomeLibrary(u: Ui, progress: String) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(LocalAccent.current)
+        Box(Modifier.fillMaxWidth().consoleSurface()
             .padding(28.dp), contentAlignment = Alignment.Center) {
             RecordCover(Modifier.widthIn(max = 300.dp).fillMaxWidth())
         }
@@ -52,13 +52,13 @@ fun QuickPlay(u: Ui, local: List<Song>) {
             "History" to { u.openGroup("Recently played", "", "Recently played") }
         )
         val icons = listOf("shuffle", "heart", "settings", "history")
-        val colors = listOf(LocalAccent.current, Color(0xffffb6cb), Color(0xffbef4cc), Color(0xffb3dfff))
+
         actions.forEachIndexed { index, (name, action) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(LocalPanel.current)
+            Column(Modifier.weight(1f).clip(Round)
                 .clickable(onClick = action).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Glyph(icons[index], null, Modifier.size(23.dp), colors[index])
+                Glyph(icons[index], null, Modifier.size(23.dp), LocalAccent.current)
                 Spacer(Modifier.height(4.dp))
-                Text(name, fontSize = 12.sp, color = Paper, fontWeight = FontWeight.Bold)
+                Text(name, fontFamily = DisplayFace, fontSize = 12.sp, color = Paper, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -68,19 +68,10 @@ fun QuickPlay(u: Ui, local: List<Song>) {
 fun RecordCover(modifier: Modifier) {
     val accent = LocalAccent.current
     Box(modifier.aspectRatio(1.42f)) {
-        Canvas(Modifier.align(Alignment.CenterEnd).fillMaxHeight(.96f).aspectRatio(1f)) {
-            val r = size.minDimension / 2
-            drawCircle(Color(0xff08090c), r)
-            for (i in 13..31) {
-                drawCircle(if (i % 4 == 0) Color(0xff393a40) else Color(0xff23252a),
-                    r * i / 32, style = Stroke(width = r * .009f))
-            }
-            drawCircle(accent, r * .35f)
-            drawCircle(Ink, r * .045f)
-        }
-        Box(Modifier.fillMaxHeight().aspectRatio(1f).graphicsLayer { rotationZ = -6f }
-            .clip(RoundedCornerShape(12.dp)).background(Ink), contentAlignment = Alignment.Center) {
-            PulseBars(true, accent, Modifier.fillMaxSize(.6f))
+        SignalField(Modifier.matchParentSize(), accent)
+        Box(Modifier.align(Alignment.Center).size(82.dp).background(Ink, CircleShape)
+            .border(1.dp, accent, CircleShape), contentAlignment = Alignment.Center) {
+            PulseBars(true, accent, Modifier.size(40.dp))
         }
     }
 }

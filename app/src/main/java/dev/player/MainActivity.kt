@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(saved)
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.rgb(14, 14, 17))
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.rgb(7, 12, 16))
         )
         registerReceiver(mediaChanges,IntentFilter().apply {
             addAction(Intent.ACTION_MEDIA_MOUNTED)
@@ -422,6 +422,7 @@ fun App(activity: MainActivity, lib: Library) {
             Density(density.density, density.fontScale * c.optDouble("textScale", 1.0).toFloat()),
     ) {
         MaterialTheme(
+            shapes = Shapes(small = Round, medium = Round, large = RoundedCornerShape(14.dp)),
             typography = PlayerType,
             colorScheme =
                 darkColorScheme(
@@ -472,17 +473,18 @@ fun App(activity: MainActivity, lib: Library) {
                         if (u.stack.size > 1) Tool(if (u.page.name == "Now playing") "down" else "back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
                         val rootPage = u.stack.size == 1
                         if (rootPage) {
-                            PulseBars(false, accent, Modifier.size(29.dp))
+                            SignalMark(accent)
                             Spacer(Modifier.width(10.dp))
                         }
                         Text(
                             when {
-                                rootPage && u.page.name == "Home" -> "Home"
+                                rootPage && u.page.name == "Home" -> "Player"
                                 u.page.name == "Collection" -> u.page.kind
                                 else -> u.page.name
                             },
                             Modifier.weight(1f),
                             color = Paper,
+                            fontFamily = DisplayFace,
                             fontSize = when {
                                 u.page.name == "Home" -> 25.sp
                                 rootPage -> 32.sp
@@ -508,7 +510,7 @@ fun App(activity: MainActivity, lib: Library) {
                         if (u.page.name == "Now playing") {
                             u.current?.let { song -> Tool("more", "Track options", { u.songMenu(song) }) }
                         } else if (u.page.name != "Settings") {
-                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(42.dp).background(panel, CircleShape)) {
+                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(42.dp).border(1.dp, Edge, Round)) {
                                 Glyph("settings", "Settings", Modifier.size(21.dp), Paper)
                             }
                         }
@@ -608,8 +610,7 @@ fun Mini(u: Ui) {
             dx += delta.x
             dy += delta.y
         }
-    }.clip(RoundedCornerShape(22.dp)).background(androidx.compose.ui.graphics.lerp(
-        LocalPanel.current, sleeveColor(s, LocalAccent.current), .44f))) {
+    }.consoleSurface()) {
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }

@@ -73,7 +73,7 @@ fun LibraryHeart(u: Ui, song: Song) {
     IconButton({
         feedback.performHapticFeedback(HapticFeedbackType.LongPress)
         u.lib.toggle("favorites", song.id)
-    }, Modifier.background(if (liked) LocalAccent.current else LocalPanel.current, CircleShape)) {
+    }, Modifier.background(if (liked) LocalAccent.current else LocalPanel.current, Round)) {
         Glyph(if (liked) "heart" else "outlineHeart", if (liked) "Unlike" else "Like",
             Modifier.size(26.dp).scale(size), if (liked) Ink else Paper)
     }
@@ -83,62 +83,69 @@ fun LibraryHeart(u: Ui, song: Song) {
 fun PlayerDock(u: Ui) {
     val tabs = mainTabs.filter { it !in u.c.arr("hiddenTabs").strings() }
     val icons = mapOf("Home" to "home", "Library" to "library", "Playlists" to "lists", "Search" to "search")
-    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth()
-        .clip(CircleShape).background(LocalPanel.current).padding(5.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        tabs.forEach { title ->
-            val active = u.page.name == title
-            val width by animateFloatAsState(if (active) 2.1f else 1f, spring(.8f, 420f), label = "Tab width")
-            val color by animateColorAsState(if (active) LocalAccent.current else Color.Transparent, label = "Tab")
-            Row(Modifier.weight(width).heightIn(min = 48.dp).clip(CircleShape).background(color)
-                .semantics { selected = active; contentDescription = title }
-                .clickable(role = Role.Tab) { u.tab(title) },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Glyph(icons.getValue(title), null, Modifier.size(22.dp), if (active) Ink else Muted)
-                if (active) Text(title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+    if (tabs.isEmpty()) return
+    val active = tabs.indexOf(u.page.name)
+    val position by animateFloatAsState(active.toFloat(), spring(.78f, 400f), label = "Tab position")
+    val accent = LocalAccent.current
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+            drawLine(Edge, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
+            if (active >= 0) {
+                val w = size.width / tabs.size
+                drawLine(accent, Offset(w * (position + .28f), 0f), Offset(w * (position + .72f), 0f), 4.dp.toPx())
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            tabs.forEach { title ->
+                val on = u.page.name == title
+                val color by animateColorAsState(if (on) accent else Muted, label = "Dock color")
+                Column(Modifier.weight(1f).semantics { selected = on }
+                    .clickable(role = Role.Tab) { u.tab(title) }.padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Glyph(icons.getValue(title), null, Modifier.size(22.dp), color)
+                    Text(title, fontFamily = DisplayFace, fontSize = 11.sp, color = color, maxLines = 1)
+                }
             }
         }
     }
 }
 
 @Composable
-fun SleeveStage(song: Song, maxSize: Int, tint: Color, playing: Boolean) {
+fun SleeveStage(u: Ui, song: Song, maxSize: Int, playing: Boolean, progress: Float) {
     var flip by rememberSaveable(song.id) { mutableStateOf(false) }
-    val angle by animateFloatAsState(if (flip) 180f else 0f, tween(430), label = "Turn sleeve")
-    val lift by animateFloatAsState(if (playing) 1f else .92f, spring(.63f, 260f), label = "Playback size")
-    val color by animateColorAsState(lerp(tint, LocalPanel.current, .38f), tween(480), label = "Album color")
-    Box(Modifier.fillMaxWidth().height(maxSize.dp).clip(RoundedCornerShape(26.dp)).background(color)
-        .semantics { contentDescription = if (flip) "Show cover" else "Show album details" }
-        .clickable(role = Role.Button, onClickLabel = if (flip) "Show cover" else "Show album details") { flip = !flip },
-        contentAlignment = Alignment.Center) {
-        val accent = LocalAccent.current
-        Canvas(Modifier.fillMaxSize()) {
-            repeat(12) { i ->
-                drawCircle(accent.copy(alpha = .26f), size.height * (.47f + i * .032f), center, style = Stroke(1.dp.toPx()))
-            }
-        }
-        Crossfade(song, animationSpec = tween(340), label = "New track") { current ->
-            val side = if (angle < 90f) Modifier.fillMaxHeight(.92f).aspectRatio(1f)
-                else Modifier.fillMaxWidth(.88f).fillMaxHeight(.92f)
-            Box(side.graphicsLayer {
-                cameraDistance = 14f * density
-                rotationY = if (angle < 90f) angle else angle - 180f
-                scaleX = lift
-                scaleY = lift
-            }.shadow(12.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) {
-                if (angle < 90f) Cover(current, Modifier.fillMaxSize(), 820, 12)
-                else Column(Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 9.dp)) {
-                    Caps("Album", color = Ink)
-                    Text(current.album.ifBlank { current.title }, fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp, lineHeight = 22.sp, color = Ink)
-                    Text(current.artist, color = Ink, fontSize = 14.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(listOf(current.genre, current.year, current.mime.substringAfter('/').uppercase(), stamp(current.duration))
-                        .filter { it.isNotBlank() }.joinToString("  ·  "), fontSize = 13.sp, color = Ink)
+    val scopeMode = u.c.optBoolean("visualizer")
+    val angle by animateFloatAsState(if (flip) 180f else 0f, tween(400), label = "Cover details")
+    val fraction by animateFloatAsState(if (scopeMode) .37f else .75f, spring(.76f, 400f), label = "Disc size")
+    Box(Modifier.fillMaxWidth().height(maxSize.dp), contentAlignment = Alignment.Center) {
+        if (!scopeMode) SignalField(Modifier.fillMaxWidth().fillMaxHeight(.76f), LocalAccent.current.copy(alpha = .5f))
+        Orbit(u, playing, progress, scopeMode, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().semantics { contentDescription = if (flip) "Show cover" else "Show album details" }
+            .clickable(role = Role.Button) { flip = !flip }, contentAlignment = Alignment.Center) {
+            Crossfade(song, animationSpec = tween(280), label = "Song change") { current ->
+                val side = if (angle < 90f) Modifier.fillMaxHeight(fraction).aspectRatio(1f)
+                    else Modifier.fillMaxWidth(.87f).fillMaxHeight(.88f)
+                Box(side.graphicsLayer {
+                    cameraDistance = 14f * density
+                    rotationY = if (angle < 90f) angle else angle - 180f
+                }) {
+                    if (angle < 90f) Cover(current, Modifier.fillMaxSize().clip(CircleShape), 820, 0)
+                    else Column(Modifier.fillMaxSize().consoleSurface().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Caps("Album", color = LocalAccent.current)
+                        Heading(current.album.ifBlank { current.title })
+                        Line(current.artist)
+                        Spacer(Modifier.height(8.dp))
+                        Text(listOf(current.year, current.genre, current.mime.substringAfter('/').uppercase(), stamp(current.duration))
+                            .filter { it.isNotBlank() }.joinToString("  ·  "), color = Muted, fontSize = 13.sp)
+                    }
                 }
             }
         }
-        PulseBars(playing, Paper, Modifier.align(Alignment.BottomEnd).padding(12.dp).size(20.dp))
+        if (!flip) IconButton({ u.lib.set("visualizer", !scopeMode) },
+            Modifier.align(Alignment.BottomEnd).background(LocalPanel.current, RoundedCornerShape(10.dp))
+                .semantics { contentDescription = if (scopeMode) "Show artwork" else "Live waveform" }) {
+            if (scopeMode) Glyph("disk", null, Modifier.size(24.dp), LocalAccent.current)
+            else PulseBars(false, LocalAccent.current, Modifier.size(22.dp))
+        }
     }
 }

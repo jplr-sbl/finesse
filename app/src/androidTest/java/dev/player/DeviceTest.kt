@@ -217,6 +217,16 @@ class DeviceTest {
             clickLabel("Open now playing")
             waitForLabel("Playing")
             capture("playing")
+            clickLabel("Live waveform")
+            waitForLabel("Show artwork")
+            ins.runOnMainSync { p.seekTo(1000); p.play() }
+            until("Visualizer did not receive PCM peaks") {
+                Playback.active.value?.audio?.waveform?.any { it > 0f } == true
+            }
+            capture("scope")
+            ins.runOnMainSync { p.pause() }
+            clickLabel("Show artwork")
+            waitForLabel("Live waveform")
             clickLabel("Show album details")
             waitForLabel("Show cover")
             capture("details")

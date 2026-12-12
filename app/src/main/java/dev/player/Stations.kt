@@ -60,12 +60,12 @@ fun Stations(u: Ui, local: List<Song>) {
         val covers = remember(tracks) { tracks.distinctBy { it.albumKey }.take(4) }
         val shade by androidx.compose.animation.animateColorAsState(
             when (mode) {
-                "Deep cuts" -> Color(0xff26233c)
+                "Deep cuts" -> Color(0xff101f2c)
                 "Fresh finds" -> Color(0xff143b33)
-                else -> Color(0xff402335)
+                else -> Color(0xff231d32)
             }, label = "Station theme")
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            Modifier.fillMaxWidth().clip(Frame)
                 .background(shade)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

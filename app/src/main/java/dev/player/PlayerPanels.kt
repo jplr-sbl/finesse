@@ -7,7 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -22,7 +24,7 @@ fun AudioPreferences(u: Ui) {
     }
     Toggle("Volume leveling",c.optBoolean("leveling")) { u.lib.set("leveling",it) }
     if(c.optBoolean("leveling"))Pills(listOf("Track gain","Album gain"),c.optString("gainMode","Track gain")){u.lib.set("gainMode",it);u.service?.let{svc->svc.audio.taggedGain=replayGain(svc.player.currentTracks,it=="Album gain")}}
-    Toggle("Waveform visualizer",c.optBoolean("visualizer")) { u.lib.set("visualizer",it) }
+    Toggle("Live waveform on Now Playing",c.optBoolean("visualizer")) { u.lib.set("visualizer",it) }
     Toggle("Whole-track seek waveform",c.optBoolean("seekWaveform",true)){u.lib.set("seekWaveform",it)}
     Caps("Jump interval")
     Pills(listOf("10","15","30","60"),c.optInt("jumpSeconds",15).toString()){u.lib.set("jumpSeconds",it.toInt())}
@@ -53,11 +55,14 @@ fun NowPlaying(u:Ui) {
     val pager=rememberPagerState { pages.size }
     val scope=rememberCoroutineScope()
     Column(Modifier.fillMaxSize()){
-        Row(Modifier.fillMaxWidth().padding(bottom=6.dp).background(LocalPanel.current, androidx.compose.foundation.shape.CircleShape).padding(3.dp)){
-            pages.forEachIndexed{index,title->
-                val selected=pager.currentPage==index
-                Surface(onClick={scope.launch{pager.animateScrollToPage(index)}},modifier=Modifier.weight(1f),shape=androidx.compose.foundation.shape.CircleShape,color=if(selected)LocalAccent.current else androidx.compose.ui.graphics.Color.Transparent){
-                    Box(Modifier.heightIn(min=44.dp),contentAlignment=Alignment.Center){Text(title,color=if(selected)Ink else Muted)}
+        Row(Modifier.fillMaxWidth().padding(bottom = 5.dp)) {
+            pages.forEachIndexed { index, title ->
+                val selected = pager.currentPage == index
+                Column(Modifier.weight(1f).clickable { scope.launch { pager.animateScrollToPage(index) } },
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(title, Modifier.padding(vertical = 9.dp), color = if (selected) LocalAccent.current else Muted,
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = DisplayFace)
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) LocalAccent.current else Edge))
                 }
             }
         }
@@ -67,21 +72,6 @@ fun NowPlaying(u:Ui) {
                 1 -> Box(Modifier.fillMaxSize().padding(12.dp)) { LyricsContent(u, song, fullPage = true) }
                 else -> QueueScreen(u)
             }
-        }
-    }
-}
-
-@Composable
-fun Waveform(u:Ui) {
-    val tick=u.ticker
-    val samples=u.service?.audio?.waveform ?: return
-    val accent=LocalAccent.current
-    Canvas(Modifier.fillMaxWidth().height(42.dp)){
-        val step=size.width/samples.size
-        samples.forEachIndexed { index,peak ->
-            val x=(index+.5f)*step
-            val y=size.height*(peak*2.5f).coerceIn(.05f,1f)/2
-            drawLine(accent,Offset(x,size.height/2-y),Offset(x,size.height/2+y),strokeWidth=step*.55f)
         }
     }
 }

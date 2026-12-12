@@ -27,16 +27,16 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-val Paper = Color(0xfffafafa)
-val Muted = Color(0xffb3b2bd)
-val Panel = Color(0xff222227)
+val Paper = Color(0xfff1f6fa)
+val Muted = Color(0xff9aadb9)
+val Panel = Color(0xff131c23)
 val Peach = Color(0xffffb583)
-val Bg = Color(0xff0e0e11)
-val Ink = Color(0xff14111c)
-val Round = RoundedCornerShape(15.dp)
+val Bg = Color(0xff070c10)
+val Ink = Color(0xff061118)
+val Round = RoundedCornerShape(9.dp)
 val accents =
     listOf(
-        Color(0xffc4b1ff),
+        Color(0xff68f2ff),
         Color(0xffbcf58b),
         Color(0xff9ad9ff),
         Color(0xffedb7dc),
@@ -149,7 +149,7 @@ fun Caps(s: String, mod: Modifier = Modifier, color: Color = Muted) {
         color = color,
         fontSize = 10.sp,
         letterSpacing = 1.7.sp,
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
     )
 }
@@ -161,6 +161,7 @@ fun Heading(s: String, mod: Modifier = Modifier) {
         mod,
         color = Paper,
         fontSize = 22.sp,
+        fontFamily = DisplayFace,
         lineHeight = 29.sp,
         letterSpacing = (-.65).sp,
         fontWeight = FontWeight.ExtraBold,
@@ -246,7 +247,7 @@ fun Tool(icon: String, label: String, onClick: () -> Unit, tint: Color = Paper) 
 fun BigPlay(playing: Boolean, onClick: () -> Unit, diameter: Int = 58) {
     val radius by animateDpAsState(if (playing) 19.dp else 40.dp, spring(.54f, 380f), label = "Transport shape")
     val fill by animateColorAsState(if (playing) Paper else LocalAccent.current, label = "Transport fill")
-    IconButton(onClick, Modifier.size(diameter.dp).background(fill, RoundedCornerShape(radius))) {
+    IconButton(onClick, Modifier.size(diameter.dp).background(fill, CutCornerShape(radius / 3))) {
         Glyph(
             if (playing) "pause" else "play",
             if (playing) "Pause" else "Play",
@@ -267,12 +268,12 @@ fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
             val fill by animateColorAsState(if (on) LocalAccent.current else LocalPanel.current, label = "Selection")
             Surface(
                 onClick = { action(v) },
-                shape = CircleShape,
+                shape = CutCornerShape(topEnd = 9.dp, bottomStart = 9.dp),
                 color = fill,
             ) {
                 Text(
                     v,
-                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                     fontSize = 13.sp,
                     color = if (on) Ink else Paper,
                     fontWeight = FontWeight.Medium,
@@ -285,7 +286,7 @@ fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
 @Composable
 fun Action(label: String, click: () -> Unit, detail: String = "") {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(Round)
-        .background(Paper.copy(alpha = .045f)).clickable(onClick = click)
+        .background(LocalPanel.current).border(1.dp, Edge, Round).clickable(onClick = click)
         .padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Medium)

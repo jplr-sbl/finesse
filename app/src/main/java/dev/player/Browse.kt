@@ -511,17 +511,17 @@ fun LibraryScreen(u: Ui) {
         if(sub && kind=="Albums" && visible.isNotEmpty())item{
             val album=visible.sortedWith(compareBy({it.disc},{it.track},{it.title}))
             val featured=album.firstOrNull{it.art.isNotEmpty()} ?: album.first()
-            val tone = lerp(sleeveColor(featured, LocalAccent.current), Paper, .68f)
-            Row(Modifier.fillMaxWidth().background(tone, RoundedCornerShape(24.dp)).padding(14.dp),
+            val tone = lerp(sleeveColor(featured, LocalAccent.current), LocalPanel.current, .78f)
+            Row(Modifier.fillMaxWidth().clip(Frame).background(tone).border(1.dp, Edge, Frame).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Cover(featured, Modifier.fillMaxWidth(.44f).aspectRatio(1f), 540, 12)
                 Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(featured.albumArtist.ifBlank { featured.artist }, color = Ink, fontSize = 18.sp,
+                    Text(featured.albumArtist.ifBlank { featured.artist }, color = Paper, fontSize = 18.sp,
                         fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(listOf(featured.year, featured.genre, trackCount(album.size), stamp(album.sumOf { it.duration }))
-                        .filter { it.isNotBlank() }.joinToString(" · "), color = Ink, fontSize = 13.sp)
+                        .filter { it.isNotBlank() }.joinToString(" · "), color = Paper, fontSize = 13.sp)
                     Button({ u.playOrdered(album.filter { it.available }) }, enabled = album.any { it.available },
-                        colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Paper),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAccent.current, contentColor = Ink),
                         contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Play album") }
                 }
             }
@@ -729,13 +729,12 @@ fun Playlists(u: Ui) {
                 }})
             }
             val favorites = u.c.arr("favorites").strings().mapNotNull(u::find).filter { it.available }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(22.dp))
-                .background(Color(0xffd2c5ff)).clickable { u.openGroup("Favorites", "", "Liked songs") }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).consoleSurface().clickable { u.openGroup("Favorites", "", "Liked songs") }
                 .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Glyph("heart", null, Modifier.size(38.dp), Ink)
+                Glyph("heart", null, Modifier.size(38.dp), LocalAccent.current)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Liked songs", color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                    Text(trackCount(favorites.size), color = Ink, fontSize = 13.sp)
+                    Text("Liked songs", color = Paper, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(trackCount(favorites.size), color = Muted, fontSize = 13.sp)
                 }
                 if (favorites.isNotEmpty()) IconButton({ u.playOrdered(favorites.shuffled()) },
                     Modifier.background(Ink, CircleShape)) { Glyph("shuffle", "Shuffle liked songs", Modifier.size(23.dp), Paper) }

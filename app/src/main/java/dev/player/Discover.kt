@@ -133,13 +133,12 @@ fun SearchScreen(u: Ui) {
             item {
                 Heading("Browse your music", Modifier.padding(vertical = 12.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    val covers=remember(u.library){u.library.filter{!it.online && it.art.isNotBlank()}.distinctBy{it.albumKey}.take(4)}
-                    val swatches=listOf(Color(0xffc6b6ff),Color(0xffaff1ca),Color(0xffffbacd),Color(0xffb5dfff))
+                    val swatches=listOf(LocalAccent.current,Color(0xffb098ff),Color(0xffff986b),Color(0xff7ce5ab))
                     listOf("Albums","Artists","Genres","Folders").chunked(2).forEachIndexed { row,pair ->
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             pair.forEachIndexed { col,name ->
                                 val index=row*2+col
-                                BrowseTile(name,covers.getOrNull(index),Modifier.weight(1f),swatches[index]){u.group=name;u.tab("Library")}
+                                BrowseTile(name,Modifier.weight(1f),swatches[index]){u.group=name;u.tab("Library")}
                             }
                         }
                     }

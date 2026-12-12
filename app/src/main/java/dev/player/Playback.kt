@@ -84,7 +84,6 @@ class Playback : MediaSessionService() {
                 }
                 val config=lib.config.value
                 audio.leveling=outputProfiles.effective("leveling")==true
-                audio.visualize=config.optBoolean("visualizer")
                 crossfade.update(((outputProfiles.effective("crossfade") as? Number)?.toLong() ?: 0)*1000L,!finishTrack && b<0L && !albumTransition(config),audio.leveling)
                 account()
                 if(heard>=30000)flush()

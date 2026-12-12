@@ -28,12 +28,11 @@ fun NowPlayingArtwork(u: Ui) {
     val tick = u.ticker
     val theme = u.c.optString("theme", "Sleeve")
     val studio = theme == "Studio"
-    val hue=sleeveColor(s,LocalAccent.current)
     var drag by remember(s.id) { mutableStateOf<Float?>(null) }
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
     val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 478).coerceAtLeast(146))
+    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 402).coerceAtLeast(168))
     Column(
         Modifier.fillMaxSize()
             .padding(top = 6.dp)
@@ -42,13 +41,13 @@ fun NowPlayingArtwork(u: Ui) {
     ) {
         val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
         val artwork:@Composable ()->Unit = {
-            SleeveStage(s,if(studio)(maxArt*.75f).toInt() else maxArt,hue,player.isPlaying)
+            SleeveStage(u, s, if (studio) (maxArt * .75f).toInt() else maxArt, player.isPlaying,
+                drag ?: (position.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f))
         }
         if(!controlsFirst) artwork()
-        if(u.c.optBoolean("visualizer")) Waveform(u)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(s.title,color=Paper,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,fontSize=26.sp,lineHeight=29.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
+                Text(s.title,fontFamily=DisplayFace,color=Paper,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,fontSize=26.sp,lineHeight=29.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
                 Text(
                     s.artist.ifBlank { "Unknown artist" },
                     Modifier.clickable {
@@ -96,7 +95,7 @@ fun NowPlayingArtwork(u: Ui) {
                 if (player.shuffleModeEnabled) LocalAccent.current else Muted,
             )
             Tool("prev", "Previous track", { player.seekToPrevious() })
-            BigPlay(player.isPlaying, { u.pause() }, if (studio) 54 else 62)
+            BigPlay(player.isPlaying, { u.pause() }, if (studio) 54 else 64)
             Tool("next", "Next track", { player.seekToNextMediaItem() })
             Box {
                 Tool(
