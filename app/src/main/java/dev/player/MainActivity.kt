@@ -497,7 +497,7 @@ fun App(activity: MainActivity, lib: Library) {
                             Tool("more", "Home options", {
                                 u.menu("Home options") {
                                     Action("Browse records", { u.menu("Records") { RecordShelf(u,u.library.filter { !it.online }) } })
-                                    Action("Edit home", { u.homeEditor() })
+                                    Action("Edit Listen", { u.homeEditor() })
                                     Action("Listening modes", { u.listeningModes() })
                                     Action("Add music folder", { u.dialog = null; u.pickFolder() })
                                 }

@@ -18,7 +18,7 @@ val homeShelves=listOf("Record shelf","Made for you","Library shelves","Quick sh
 fun Ui.homeOrder():List<String> = (c.arr("homeOrder").strings()+homeShelves).filter{it in homeShelves}.distinct()
 
 fun Ui.homeEditor() {
-    menu("Edit Home"){
+    menu("Edit Listen"){
         val order=homeOrder()
         val hidden=c.arr("homeHidden").strings()
         fun move(from:Int,to:Int){
@@ -36,7 +36,7 @@ fun Ui.homeEditor() {
                         if(target!=index)move(index,target)
                     }){change,drag->change.consume();dy+=drag.y}
                 },contentAlignment=Alignment.Center){Text("☰")}
-                Box(Modifier.weight(1f)){Toggle(label,label !in hidden){lib.toggle("homeHidden",label)}}
+                Box(Modifier.weight(1f)){Toggle(if(label=="Record shelf")"Featured music" else label,label !in hidden){lib.toggle("homeHidden",label)}}
                 if(index>0)TextButton({move(index,index-1)}){Text("↑")}
             }
         }

@@ -160,7 +160,7 @@ class DeviceTest {
 
             }
             ctx.startActivity(Intent(ctx,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            waitForLabel("Record shelf")
+            waitForLabel("Play featured album")
             waitForLabel(s.album)
             capture("home")
             clickLabel(s.album)
@@ -168,6 +168,8 @@ class DeviceTest {
             capture("album")
             ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             clickLabel("Library")
+            waitForLabel("Find an album or artist")
+            capture("albums")
             waitForLabel("Songs")
             clickLabel("Songs")
             waitForLabel("Play all")
