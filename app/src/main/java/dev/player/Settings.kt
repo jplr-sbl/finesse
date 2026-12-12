@@ -111,7 +111,7 @@ fun Settings(u: Ui) {
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(example, Modifier.size((c.optInt("artSize", 340) / 5).coerceIn(40, 80).dp))
+                Cover(example, Modifier.size((c.optInt("artSize", 420) / 5).coerceIn(40, 80).dp))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Caps(theme, color = LocalAccent.current)
                     Line(example?.title ?: "Cover preview", bold = true)
@@ -144,13 +144,13 @@ fun Settings(u: Ui) {
                 {
                     u.menu("Layout and controls") {
                         Caps("Artwork corners")
-                        Pills(listOf("0", "8", "16", "32"), u.c.optInt("corners", 12).toString()) {
+                        Pills(listOf("0", "8", "16", "32"), u.c.optInt("corners", 0).toString()) {
                             u.lib.set("corners", it.toInt())
                         }
                         Caps("Artwork width")
                         Pills(
                             listOf("240", "300", "340", "420"),
-                            u.c.optInt("artSize", 340).toString(),
+                            u.c.optInt("artSize", 420).toString(),
                         ) {
                             u.lib.set("artSize", it.toInt())
                         }

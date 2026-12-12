@@ -169,10 +169,14 @@ class DeviceTest {
             ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             clickLabel("Library")
             waitForLabel("Songs")
+            clickLabel("Songs")
+            waitForLabel("Play all")
             capture("library")
             clickLabel("Playlists")
             waitForLabel("Liked songs")
             capture("playlists")
+            ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            waitForLabel("Songs")
             clickLabel("Settings")
             waitForLabel("Listening modes")
             capture("settings")
@@ -283,7 +287,7 @@ class DeviceTest {
             }
             Assert.assertTrue("Next track started at $adoptedPosition ms",adoptedPosition>=650L)
             ins.runOnMainSync { p.pause() }
-            clickLabel("Home")
+            clickLabel("Listen")
             clickLabel("Stats")
             waitForLabel("Top artists")
             clickLabel("All time")

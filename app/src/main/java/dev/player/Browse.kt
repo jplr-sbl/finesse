@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,9 +30,11 @@ fun Home(u: Ui) {
     val recent = remember(local) { local.sortedByDescending { it.added }.distinctBy { it.albumKey } }
     val hero = u.current ?: recent.firstOrNull()
     val progress by u.lib.progress.collectAsState()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val fullWidth = maxWidth
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 18.dp),
+        contentPadding = PaddingValues(start=14.dp,end=14.dp,bottom=18.dp),
     ) {
         if (local.isEmpty()) {
             item { WelcomeLibrary(u, progress) }
@@ -40,11 +43,12 @@ fun Home(u: Ui) {
 
         val shown=u.homeOrder().filter{it !in u.c.arr("homeHidden").strings()}
         if ("Record shelf" !in shown) item { QuickPlay(u, local) }
-        for(shelf in shown) when(shelf){
-            "Record shelf" -> {
-                item { Column { RecordShelf(u,local) } }
-                item { QuickPlay(u, local) }
-            }
+        for(shelf in shown) {
+        if(shelf=="Record shelf") {
+            item { ListenHero(u,recent,local,fullWidth) }
+            continue
+        }
+        when(shelf){
         "Instant stations" -> item { Stations(u, local) }
         "Mix Builder" -> item { RecordBanner(hero,"Mix Builder","Choose your artists and set the length",Color(0xff713823)){u.nav(Page("Mix Builder"))} }
         "Weekly rewind" -> item { Column { WeeklyShelf(u) } }
@@ -157,7 +161,9 @@ fun Home(u: Ui) {
             }
         }
         }
+        }
         if (progress.isNotBlank()) item { Hint(progress) }
+    }
 
     }
 }
@@ -480,7 +486,15 @@ fun LibraryScreen(u: Ui) {
         if (!sub) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    Pills(categories, u.group) { u.group = it }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                        listOf("Albums","Artists","Songs","Playlists").forEach { label ->
+                            val active = u.group == label
+                            Column(Modifier.clickable { if(label=="Playlists")u.nav(Page("Playlists")) else u.group=label }.padding(vertical=10.dp)) {
+                                Text(label, fontSize=13.sp, color=if(active)Paper else Muted,fontWeight=FontWeight.Bold)
+                                Box(Modifier.padding(top=5.dp).height(2.dp).width(26.dp).background(if(active)LocalAccent.current else Color.Transparent))
+                            }
+                        }
+                    }
                 }
                 TextButton({
                     u.menu("Library views") {
@@ -488,7 +502,7 @@ fun LibraryScreen(u: Ui) {
                             Action(view, { u.group = view; u.dialog = null })
                         }
                     }
-                }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("All views") }
+                }, contentPadding = PaddingValues(horizontal = 4.dp)) { Glyph("down","All views",Modifier.size(18.dp),Paper) }
             }
             if (u.group !in listOf("Songs", "Albums", "Artists")) Heading(u.group)
         }
@@ -557,7 +571,7 @@ fun LibraryScreen(u: Ui) {
                                 }
                                 .padding(bottom = 12.dp)
                         ) {
-                            Cover(s, Modifier.fillMaxWidth().aspectRatio(1f), 360, 5)
+                            Cover(s, Modifier.fillMaxWidth().aspectRatio(1f), 420, 2)
                             Spacer(Modifier.height(6.dp))
                             Line(s.album.ifBlank { "Unknown album" }, bold = true)
                             Line(s.albumArtist.ifBlank { s.artist }, color = Muted)

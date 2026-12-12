@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 import kotlinx.coroutines.delay
 
-val DisplayFace = FontFamily(Font(R.font.space_display, FontWeight.Bold))
-val Edge = Color(0xff3c3934)
-val Frame = RoundedCornerShape(17.dp)
+val DisplayFace = FontFamily(Font(R.font.dm_bold, FontWeight.Bold))
+val Edge = Color(0xff303034)
+val Frame = RoundedCornerShape(7.dp)
 
 fun Modifier.consoleSurface() = clip(Frame).background(Panel).border(1.dp, Edge, Frame)
 

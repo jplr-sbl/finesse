@@ -32,11 +32,10 @@ fun NowPlayingArtwork(u: Ui) {
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
     val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 441).coerceAtLeast(168))
+    val maxArt = minOf(u.c.optInt("artSize", 420), (height - 426).coerceAtLeast(164))
     Column(
         Modifier.fillMaxSize()
-            .padding(top = 6.dp)
-            .verticalScroll(rememberScrollState()).padding(horizontal=3.dp),
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(if (studio) 4.dp else 6.dp),
     ) {
         val controlsFirst=u.c.str("controlPlacement")=="Above artwork"
@@ -45,6 +44,7 @@ fun NowPlayingArtwork(u: Ui) {
                 drag ?: (position.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f))
         }
         if(!controlsFirst) artwork()
+        Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(s.title,fontFamily=DisplayFace,color=Paper,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,fontSize=28.sp,lineHeight=31.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
@@ -113,6 +113,20 @@ fun NowPlayingArtwork(u: Ui) {
                     )
             }
         }
+        val next = player.nextMediaItemIndex
+        if (next in 0 until player.mediaItemCount) {
+            val upcoming = player.getMediaItemAt(next)
+            Row(Modifier.fillMaxWidth().background(LocalPanel.current, Round)
+                .clickable { u.nav(Page("Queue")) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Cover(u.find(upcoming.mediaId), Modifier.size(44.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Caps("Up next", color = LocalAccent.current)
+                    Line(upcoming.mediaMetadata.title?.toString().orEmpty(), bold = true)
+                }
+                Tool("next", "Skip to next song", { player.seekToNextMediaItem() })
+            }
+        }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -141,21 +155,8 @@ fun NowPlayingArtwork(u: Ui) {
             TextButton({u.bookmarks(s)}){Text("Bookmarks")}
         }
         if(controlsFirst) artwork()
-        val next = player.nextMediaItemIndex
-        if (next in 0 until player.mediaItemCount) {
-            val upcoming = player.getMediaItemAt(next)
-            Row(Modifier.fillMaxWidth().background(LocalPanel.current, Round)
-                .clickable { u.nav(Page("Queue")) }.padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Cover(u.find(upcoming.mediaId), Modifier.size(44.dp))
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Caps("Up next", color = LocalAccent.current)
-                    Line(upcoming.mediaMetadata.title?.toString().orEmpty(), bold = true)
-                }
-                Tool("next", "Skip to next song", { player.seekToNextMediaItem() })
-            }
-        }
         Spacer(Modifier.height(10.dp))
+        }
     }
 }
 

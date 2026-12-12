@@ -82,9 +82,10 @@ fun LibraryHeart(u: Ui, song: Song) {
 @Composable
 fun PlayerDock(u: Ui) {
     val tabs = mainTabs.filter { it !in u.c.arr("hiddenTabs").strings() }
-    val icons = mapOf("Home" to "home", "Library" to "library", "Playlists" to "lists", "Search" to "search")
+    val icons = mapOf("Home" to "home", "Library" to "library", "Stats" to "stats", "Search" to "search")
     if (tabs.isEmpty()) return
-    val active = tabs.indexOf(u.page.name)
+    val current = if(u.page.name=="Playlists") "Library" else u.page.name
+    val active = tabs.indexOf(current)
     val position by animateFloatAsState(active.toFloat(), spring(.78f, 400f), label = "Tab position")
     val accent = LocalAccent.current
     Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
@@ -97,13 +98,13 @@ fun PlayerDock(u: Ui) {
         }
         Row(Modifier.fillMaxWidth()) {
             tabs.forEach { title ->
-                val on = u.page.name == title
+                val on = current == title
                 val color by animateColorAsState(if (on) accent else Muted, label = "Dock color")
                 Column(Modifier.weight(1f).semantics { selected = on }
                     .clickable(role = Role.Tab) { u.tab(title) }.padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Glyph(icons.getValue(title), null, Modifier.size(22.dp), color)
-                    Text(title, fontFamily = DisplayFace, fontSize = 12.sp, color = color, maxLines = 1)
+                    Text(if(title=="Home") "Listen" else title, fontFamily = DisplayFace, fontSize = 12.sp, color = color, maxLines = 1)
                 }
             }
         }
@@ -115,47 +116,19 @@ fun SleeveStage(u: Ui, song: Song, maxSize: Int, playing: Boolean, progress: Flo
     var flip by rememberSaveable(song.id) { mutableStateOf(false) }
     val scopeMode = u.c.optBoolean("visualizer")
     val angle by animateFloatAsState(if (flip) 180f else 0f, tween(400), label = "Cover details")
-    val fraction by animateFloatAsState(if (scopeMode) .37f else .97f, spring(.76f, 400f), label = "Disc size")
+    val fraction by animateFloatAsState(if (scopeMode) .37f else 1f, spring(.76f, 400f), label = "Disc size")
     Box(Modifier.fillMaxWidth().height(maxSize.dp), contentAlignment = Alignment.Center) {
-        val accent = LocalAccent.current
-        val slide by animateFloatAsState(if (playing) .14f else .035f, tween(520), label = "Record reveal")
         if (scopeMode) Orbit(u, playing, progress, true, Modifier.fillMaxSize())
-        else if (!flip) {
-            val turn = remember { androidx.compose.animation.core.Animatable(0f) }
-            LaunchedEffect(playing) {
-                if (playing) while (true) {
-                    turn.animateTo(360f, tween(((360f-turn.value)*30).toInt().coerceAtLeast(1), easing = LinearEasing))
-                    turn.snapTo(0f)
-                }
-            }
-            Canvas(Modifier.fillMaxHeight(.93f).aspectRatio(1f).graphicsLayer {
-                translationX = size.width * slide
-                rotationZ = turn.value
-            }) {
-                val r = size.minDimension / 2
-                drawCircle(Color(0xff070706))
-                repeat(37) { i ->
-                    drawCircle(if(i%8 == 0) Muted.copy(alpha=.42f) else Paper.copy(alpha=.13f),
-                        r*(.36f+i*.0175f), style=Stroke(.65.dp.toPx()))
-                }
-                drawCircle(accent, r*.32f)
-                drawCircle(Ink, r*.05f)
-                repeat(2) { i ->
-                    drawArc(Paper.copy(alpha=.14f), i*180f, 28f, true)
-                }
-            }
-        }
         Box(Modifier.fillMaxSize().semantics { contentDescription = if (flip) "Show cover" else "Show album details" }
             .clickable(role = Role.Button) { flip = !flip }, contentAlignment = Alignment.Center) {
             Crossfade(song, animationSpec = tween(280), label = "Song change") { current ->
-                val side = if (angle < 90f) Modifier.fillMaxHeight(fraction).aspectRatio(1f)
+                val side = if (angle < 90f) if(scopeMode) Modifier.fillMaxHeight(fraction).aspectRatio(1f) else Modifier.fillMaxSize()
                     else Modifier.fillMaxWidth(.87f).fillMaxHeight(.88f)
                 Box(side.graphicsLayer {
-                    if (!scopeMode && angle < 90f) translationX = -size.width * slide * .83f
                     cameraDistance = 14f * density
                     rotationY = if (angle < 90f) angle else angle - 180f
                 }) {
-                    if (angle < 90f) Cover(current, Modifier.fillMaxSize().shadow(8.dp, if(scopeMode) CircleShape else RoundedCornerShape(6.dp)), 820, if(scopeMode) 0 else 6)
+                    if (angle < 90f) Cover(current, if(scopeMode) Modifier.fillMaxSize().clip(CircleShape) else Modifier.fillMaxSize(), 960, 0)
                     else Column(Modifier.fillMaxSize().consoleSurface().verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Caps("Album", color = LocalAccent.current)
@@ -169,7 +142,7 @@ fun SleeveStage(u: Ui, song: Song, maxSize: Int, playing: Boolean, progress: Flo
             }
         }
         if (!flip) IconButton({ u.lib.set("visualizer", !scopeMode) },
-            Modifier.align(Alignment.BottomEnd).background(Ink, CircleShape).border(1.dp, Edge, CircleShape)
+            Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Ink.copy(alpha=.82f), CircleShape).border(1.dp, Edge, CircleShape)
                 .semantics { contentDescription = if (scopeMode) "Show artwork" else "Live waveform" }) {
             if (scopeMode) Glyph("disk", null, Modifier.size(24.dp), LocalAccent.current)
             else PulseBars(false, LocalAccent.current, Modifier.size(22.dp))

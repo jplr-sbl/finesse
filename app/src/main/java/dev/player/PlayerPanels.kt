@@ -55,13 +55,13 @@ fun NowPlaying(u:Ui) {
     val pager=rememberPagerState { pages.size }
     val scope=rememberCoroutineScope()
     Column(Modifier.fillMaxSize()){
-        Row(Modifier.fillMaxWidth().padding(bottom = 9.dp).background(LocalPanel.current, androidx.compose.foundation.shape.CircleShape).padding(3.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=14.dp)) {
             pages.forEachIndexed { index, title ->
                 val selected = pager.currentPage == index
-                Box(Modifier.weight(1f).background(if(selected) Paper else Color.Transparent, androidx.compose.foundation.shape.CircleShape)
+                Box(Modifier.weight(1f)
                     .clickable { scope.launch { pager.animateScrollToPage(index) } }.padding(vertical = 9.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(title, color = if (selected) Ink else Muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(title, color = if (selected) LocalAccent.current else Muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
@@ -69,7 +69,7 @@ fun NowPlaying(u:Ui) {
             when(page){
                 0 -> NowPlayingArtwork(u)
                 1 -> Box(Modifier.fillMaxSize().padding(12.dp)) { LyricsContent(u, song, fullPage = true) }
-                else -> QueueScreen(u)
+                else -> Box(Modifier.padding(horizontal=14.dp)) { QueueScreen(u) }
             }
         }
     }

@@ -92,7 +92,7 @@ data class Page(
     val label: String = "",
 )
 
-val mainTabs = listOf("Home", "Library", "Search", "Playlists")
+val mainTabs = listOf("Home", "Library", "Search", "Stats")
 
 class Ui(
     val activity: MainActivity,
@@ -115,7 +115,7 @@ class Ui(
     var ambiguous by mutableStateOf(emptySet<String>())
     var station by mutableStateOf<List<String>>(emptyList())
     var query by mutableStateOf("")
-    var group by mutableStateOf("Songs")
+    var group by mutableStateOf("Albums")
     var replaceRoot: String? = null
     var pickFolder: () -> Unit = {}
     var getImage: (((String) -> Unit) -> Unit) = {}
@@ -416,7 +416,7 @@ fun App(activity: MainActivity, lib: Library) {
         LocalAccent provides accent,
         LocalPanel provides panel,
         LocalProgress provides (parseThemeColor(colors.str("Progress")) ?: accent),
-        LocalCorners provides c.optInt("corners", 12),
+        LocalCorners provides c.optInt("corners", 0),
         LocalDensityMode provides c.optBoolean("compact", theme == "Studio"),
         LocalDensity provides
             Density(density.density, density.fontScale * c.optDouble("textScale", 1.0).toFloat()),
@@ -461,24 +461,21 @@ fun App(activity: MainActivity, lib: Library) {
                 bottomBar = {
                     Column(Modifier.background(bg)) {
                         if (u.current != null && u.page.name != "Now playing") Mini(u)
-                        if (u.page.name in mainTabs) PlayerDock(u)
+                        if (u.page.name in mainTabs || u.page.name == "Playlists") PlayerDock(u)
                     }
                 },
             ) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
+                Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = if(u.page.name=="Home" || u.page.name=="Now playing") 0.dp else 15.dp)) {
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = if (u.page.name == "Now playing") 48.dp else 58.dp),
+                        Modifier.fillMaxWidth().padding(start=if(u.page.name=="Home") 15.dp else 0.dp).heightIn(min = if (u.page.name == "Now playing") 48.dp else 62.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (u.stack.size > 1) Tool(if (u.page.name == "Now playing") "down" else "back", if (u.page.name == "Now playing") "Close player" else "Go back", { u.back() })
                         val rootPage = u.stack.size == 1
-                        if (rootPage && u.page.name == "Home") {
-                            SignalMark(accent)
-                            Spacer(Modifier.width(10.dp))
-                        }
                         Text(
                             when {
-                                rootPage && u.page.name == "Home" -> "Player"
+                                rootPage && u.page.name == "Home" -> "Listen"
+                                u.page.name == "Now playing" -> u.current?.album?.ifBlank { "Now playing" } ?: "Now playing"
                                 u.page.name == "Collection" -> u.page.kind
                                 else -> u.page.name
                             },
@@ -486,7 +483,7 @@ fun App(activity: MainActivity, lib: Library) {
                             color = Paper,
                             fontFamily = DisplayFace,
                             fontSize = when {
-                                u.page.name == "Home" -> 28.sp
+                                u.page.name == "Home" -> 37.sp
                                 rootPage -> 32.sp
                                 else -> 19.sp
                             },
@@ -496,11 +493,10 @@ fun App(activity: MainActivity, lib: Library) {
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         if (u.page.name == "Home") {
-                            TextButton({ u.nav(Page("Stats")) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                Text("Stats", fontWeight = FontWeight.Bold)
-                            }
+                            Tool("history","History",{u.openGroup("Recently played","","Recently played")})
                             Tool("more", "Home options", {
                                 u.menu("Home options") {
+                                    Action("Browse records", { u.menu("Records") { RecordShelf(u,u.library.filter { !it.online }) } })
                                     Action("Edit home", { u.homeEditor() })
                                     Action("Listening modes", { u.listeningModes() })
                                     Action("Add music folder", { u.dialog = null; u.pickFolder() })
@@ -513,7 +509,7 @@ fun App(activity: MainActivity, lib: Library) {
                             }
                             u.current?.let { song -> Tool("more", "Track options", { u.songMenu(song) }) }
                         } else if (u.page.name != "Settings") {
-                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(46.dp).background(panel, CircleShape)) {
+                            IconButton({ u.nav(Page("Settings")) }, Modifier.size(46.dp)) {
                                 Glyph("settings", "Settings", Modifier.size(21.dp), Paper)
                             }
                         }
@@ -595,7 +591,7 @@ fun Mini(u: Ui) {
     val expanded=u.c.str("miniLayout")=="Expanded"
     val player = u.p
     val fraction = ((player?.currentPosition ?: 0L).toFloat() / (player?.duration ?: 1L).coerceAtLeast(1L)).coerceIn(0f,1f)
-    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).pointerInput(s.id){
+    Column(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=2.dp).pointerInput(s.id){
         var dx = 0f
         var dy = 0f
         detectDragGestures(
@@ -613,7 +609,7 @@ fun Mini(u: Ui) {
             dx += delta.x
             dy += delta.y
         }
-    }.consoleSurface()) {
+    }.background(MaterialTheme.colorScheme.background)) {
     Row(
         Modifier.fillMaxWidth()
             .clickable { u.nav(Page("Now playing")) }
@@ -622,19 +618,19 @@ fun Mini(u: Ui) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.animation.Crossfade(s, label = "Mini cover") { song ->
-            Cover(song, Modifier.size(if(expanded)54.dp else 46.dp), 160, 8)
+            Cover(song, Modifier.size(if(expanded)54.dp else 46.dp), 160, 2)
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Line(s.title, bold = true)
             Line(s.artist.ifBlank { "Unknown artist" }, color = Muted)
         }
         if (player?.isPlaying == true) PulseBars(true, LocalAccent.current, Modifier.size(18.dp))
-        BigPlay(player?.isPlaying == true, { u.pause() }, 44)
+        Tool(if(player?.isPlaying == true) "pause" else "play", if(player?.isPlaying == true) "Pause" else "Play", {u.pause()})
         if(expanded)when(u.c.optString("miniAction","Queue")){
             "Favorite" -> Tool("heart","Toggle favorite",{u.lib.toggle("favorites",s.id)})
             "Queue" -> Tool("queue","Open queue",{u.nav(Page("Queue"))})
             else -> Tool("next","Next track",{u.p?.seekToNextMediaItem()})
-        }else Tool("next","Next track",{u.p?.seekToNextMediaItem()})
+        }
     }
     Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(3.dp).background(Paper.copy(alpha=.16f))){
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(LocalProgress.current))

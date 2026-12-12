@@ -152,14 +152,14 @@ fun Ui.mixPage(name:String,seed:String=""){nav(Page("Mix",kind=name,key=seed,lab
         TextButton({u.menu("Daily Mix on your home screen"){
             Action("Add launcher shortcut",{u.pinLauncher("daily","mix","Daily Mix");u.dialog=null})
             Action("Add widget",{u.pinCollectionWidget("daily","mix","Daily Mix");u.dialog=null})
-        }}){Text("Pin Daily Mix")}
+        }}){Glyph("more","Pin Daily Mix",Modifier.size(22.dp),Muted)}
     }
     val seed=u.current?.takeIf{!it.online}?:daily.firstOrNull()?.song?:songs.first()
+    ListenMix("Daily mix",daily.map{it.song.artist}.filter{it.isNotBlank()}.distinct().take(2).joinToString(" · ").ifBlank{"Your library"},daily.firstOrNull()?.song?:seed){u.mixPage("Daily mix")}
+    ListenMix("Song radio","Based on "+seed.title,seed){u.mixPage("Song radio",seed.id)}
     val byArtist=songs.filter{it.artist.isNotBlank()}.groupBy{it.artist}.entries
         .sortedByDescending{(_,items)->items.sumOf{u.c.obj("history").obj(it.id).optInt("count")}*4+items.size}
     LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=10.dp)){
-        item{MixTile("Daily mix",daily.map{it.song.artist}.filter{it.isNotBlank()}.distinct().take(2).joinToString(" · ").ifBlank{"Your library"},daily.map{it.song}){u.mixPage("Daily mix")}}
-        item{MixTile("Song radio",seed.title,listOf(seed)){u.mixPage("Song radio",seed.id)}}
         items(byArtist.take(5)){(artist,tracks)->MixTile("$artist mix","Artist radio",tracks){u.mixPage("Song radio",tracks.first().id)}}
     }
     Heading("Back in rotation")

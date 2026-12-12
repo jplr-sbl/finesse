@@ -27,16 +27,16 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-val Paper = Color(0xfffaf5eb)
-val Muted = Color(0xffbbb6ae)
-val Panel = Color(0xff252421)
+val Paper = Color(0xfffafafa)
+val Muted = Color(0xffb1b1b6)
+val Panel = Color(0xff19191b)
 val Peach = Color(0xffffb583)
-val Bg = Color(0xff11110f)
-val Ink = Color(0xff161410)
-val Round = RoundedCornerShape(15.dp)
+val Bg = Color(0xff060606)
+val Ink = Color(0xff101011)
+val Round = RoundedCornerShape(7.dp)
 val accents =
     listOf(
-        Color(0xffff835a),
+        Color(0xfffff087),
         Color(0xffb3ce95),
         Color(0xffaac3ee),
         Color(0xffe9aac0),
@@ -183,6 +183,7 @@ fun Line(s: String, mod: Modifier = Modifier, color: Color = Paper, bold: Boolea
 
 private val paths =
     mapOf(
+        "stats" to "M3 12h4v9H3zM10 3h4v18h-4zM17 8h4v13h-4z",
         "history" to "M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-2-5l-3 3h7V3l-2.5 2.5A10 10 0 0 0 12 2zM11 7v6l5 3 1-2-4-2V7z",
         "artist" to "M12 2a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM2 22v-3q0-5 10-5t10 5v3z",
         "outlineHeart" to "M12 21L3 12C-2 4 7 0 12 6c5-6 14-2 9 6zM12 18L5 11C1 5 8 3 12 9C16 3 23 5 19 11z",
@@ -286,8 +287,8 @@ fun Pills(items: List<String>, selected: String, action: (String) -> Unit) {
 @Composable
 fun Action(label: String, click: () -> Unit, detail: String = "") {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(Round)
-        .background(LocalPanel.current).clickable(onClick = click)
-        .padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        .clickable(onClick = click)
+        .padding(horizontal = 2.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (detail.isNotBlank()) Text(detail, color = Muted, fontSize = 13.sp)

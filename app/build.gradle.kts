@@ -10,8 +10,8 @@ android {
         applicationId = "dev.player.music"
         minSdk = 28
         targetSdk = 35
-        versionCode = 18
-        versionName = "5.0"
+        versionCode = 19
+        versionName = "6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
