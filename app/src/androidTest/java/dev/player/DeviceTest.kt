@@ -200,6 +200,20 @@ class DeviceTest {
             clickLabel("Open now playing")
             waitForLabel("Playing")
             capture("playing")
+            clickLabel("Show album details")
+            waitForLabel("Show cover")
+            capture("details")
+            clickLabel("Show cover")
+            waitForLabel("Show album details")
+            val wasLiked = s.id in lib.config.value.arr("favorites").strings()
+            clickLabel(if (wasLiked) "Unlike" else "Like")
+            until("Like did not update favorites") {
+                (s.id in lib.config.value.arr("favorites").strings()) != wasLiked
+            }
+            clickLabel(if (wasLiked) "Like" else "Unlike")
+            until("Like did not restore favorites") {
+                (s.id in lib.config.value.arr("favorites").strings()) == wasLiked
+            }
             clickLabel("Queue")
             waitForLabel("Find in queue")
             capture("queue")

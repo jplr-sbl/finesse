@@ -18,11 +18,11 @@ import androidx.compose.ui.unit.*
 @Composable
 fun WelcomeLibrary(u: Ui, progress: String) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(LocalPanel.current)
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(LocalAccent.current)
             .padding(28.dp), contentAlignment = Alignment.Center) {
-            RecordCover(null, Modifier.widthIn(max = 300.dp).fillMaxWidth())
+            RecordCover(Modifier.widthIn(max = 300.dp).fillMaxWidth())
         }
-        Heading("Bring your music in")
+        Heading("Your music, on this device")
         Hint("Choose a folder on your phone or SD card. Player reads your tracks and artwork directly from it.")
         if (progress.isBlank()) {
             Button({ u.pickFolder() }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
@@ -65,7 +65,7 @@ fun QuickPlay(u: Ui, local: List<Song>) {
 }
 
 @Composable
-fun RecordCover(song: Song?, modifier: Modifier) {
+fun RecordCover(modifier: Modifier) {
     val accent = LocalAccent.current
     Box(modifier.aspectRatio(1.42f)) {
         Canvas(Modifier.align(Alignment.CenterEnd).fillMaxHeight(.96f).aspectRatio(1f)) {
@@ -78,7 +78,10 @@ fun RecordCover(song: Song?, modifier: Modifier) {
             drawCircle(accent, r * .35f)
             drawCircle(Ink, r * .045f)
         }
-        Cover(song, Modifier.fillMaxHeight().aspectRatio(1f), 620, 6)
+        Box(Modifier.fillMaxHeight().aspectRatio(1f).graphicsLayer { rotationZ = -6f }
+            .clip(RoundedCornerShape(12.dp)).background(Ink), contentAlignment = Alignment.Center) {
+            PulseBars(true, accent, Modifier.fillMaxSize(.6f))
+        }
     }
 }
 

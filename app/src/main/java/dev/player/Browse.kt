@@ -425,10 +425,27 @@ fun LibraryScreen(u: Ui) {
         }
     }
     val label = if (sub) page.label else "Your library"
+    val availableAlbums = remember(u.library) {
+        local.filter { it.available && it.album.isNotBlank() && it.uri.isNotBlank() }.groupBy { it.albumKey }
+    }
     LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (sub) Heading(label, Modifier.weight(1f)) else Line(trackCount(local.size), Modifier.weight(1f), Muted)
+                if (sub) Heading(label, Modifier.weight(1f))
+                else {
+                    val albumCount = availableAlbums.size
+                    Line(if (albumCount == 1) "1 album" else "$albumCount albums", Modifier.weight(1f), Muted)
+                    if (albumCount > 0) TextButton({
+                        val pool = availableAlbums.keys.filter { it != u.current?.albumKey }
+                        val key = pool.randomOrNull() ?: availableAlbums.keys.first()
+                        val album = availableAlbums.getValue(key)
+                        u.openGroup("Albums", key, album.first().album)
+                    }) {
+                        Glyph("shuffle", null, Modifier.size(18.dp), LocalAccent.current)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Surprise me")
+                    }
+                }
                 if (sub)
                     Tool(
                         "plus",
@@ -460,7 +477,21 @@ fun LibraryScreen(u: Ui) {
                 )
             }
         }
-        if (!sub) item { Pills(categories, u.group) { u.group = it } }
+        if (!sub) item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    Pills(listOf("Songs", "Albums", "Artists"), u.group) { u.group = it }
+                }
+                Tool("down", "All library views", {
+                    u.menu("Library views") {
+                        categories.forEach { view ->
+                            Action(view, { u.group = view; u.dialog = null })
+                        }
+                    }
+                })
+            }
+            if (u.group !in listOf("Songs", "Albums", "Artists")) Heading(u.group)
+        }
         if(groupMode && kind=="Albums")item{
             OutlinedTextField(albumQuery,{albumQuery=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Find an album or artist")})
             Row(verticalAlignment=Alignment.CenterVertically){
@@ -543,11 +574,19 @@ fun LibraryScreen(u: Ui) {
                             android.net.Uri.decode(key.substringBefore('|').substringAfterLast('/'))
                         }
                     else if (kind == "Albums") ss.first().album else key
-                Action(
-                    name.ifBlank { "Unknown" },
-                    { u.openGroup(kind, key, name.ifBlank { "Unknown" }) },
-                    "${ss.size} tracks",
-                )
+                val title = name.ifBlank { "Unknown" }
+                Row(Modifier.fillMaxWidth().clickable { u.openGroup(kind, key, title) }
+                    .padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (folder) Box(Modifier.size(52.dp).background(LocalPanel.current, Round),
+                        contentAlignment = Alignment.Center) { Glyph("folder", null, Modifier.size(24.dp), LocalAccent.current) }
+                    else Cover(ss.firstOrNull { it.art.isNotBlank() } ?: ss.first(), Modifier.size(52.dp), 150,
+                        if (kind == "Artists" || kind == "Album artists") 26 else 12)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Line(title, bold = true)
+                        Line(trackCount(ss.size), color = Muted)
+                    }
+                    Tool("queue", "Queue $title", { u.queue(ss.filter { it.available }) })
+                }
             }
         if (visible.isNotEmpty())
             item {
@@ -689,10 +728,27 @@ fun Playlists(u: Ui) {
                     Action("Playlist overlap",{u.nav(Page("Playlist overlap"))})
                 }})
             }
-            val favorites=u.c.arr("favorites").strings()
-            Row(Modifier.fillMaxWidth().padding(vertical=10.dp).clickable{u.openGroup("Favorites","","Liked songs")},verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(72.dp).background(LocalAccent.current, RoundedCornerShape(24.dp)),contentAlignment=Alignment.Center){Glyph("heart",null,Modifier.size(34.dp),Ink)}
-                Column(Modifier.padding(start=14.dp)){Line("Liked songs",bold=true);Line(trackCount(favorites.size),color=Muted)}
+            val favorites = u.c.arr("favorites").strings().mapNotNull(u::find).filter { it.available }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(22.dp))
+                .background(Color(0xffd2c5ff)).clickable { u.openGroup("Favorites", "", "Liked songs") }
+                .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glyph("heart", null, Modifier.size(38.dp), Ink)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Liked songs", color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(trackCount(favorites.size), color = Ink, fontSize = 13.sp)
+                }
+                if (favorites.isNotEmpty()) IconButton({ u.playOrdered(favorites.shuffled()) },
+                    Modifier.background(Ink, CircleShape)) { Glyph("shuffle", "Shuffle liked songs", Modifier.size(23.dp), Paper) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Smart playlist" to "settings", "Mix Builder" to "lists").forEach { (name, icon) ->
+                    Column(Modifier.weight(1f).clip(Round).background(LocalPanel.current)
+                        .clickable { if (icon == "settings") u.smartPlaylist() else u.nav(Page("Mix Builder")) }
+                        .padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Glyph(icon, null, Modifier.size(24.dp), LocalAccent.current)
+                        Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
             if (u.c.arr("playlistFolders").length() > 0) Pills(listOf("All playlists")+u.c.arr("playlistFolders").strings(),folder){folder=it}
 

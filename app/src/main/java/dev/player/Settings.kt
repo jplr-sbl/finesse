@@ -52,14 +52,25 @@ fun Settings(u: Ui) {
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Playback") }
     val groups = listOf("Playback", "Appearance", "Folders", "Online", "Backup")
     Column {
-        Pills(groups, section) { section = it }
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).background(LocalPanel.current, Round)
+            .clickable {
+                u.menu("Settings sections") {
+                    groups.forEach { group ->
+                        Action(group, { section = group; u.dialog = null })
+                    }
+                }
+            }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Glyph("settings", null, Modifier.size(22.dp), LocalAccent.current)
+            Text(section, Modifier.weight(1f).padding(horizontal = 12.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Glyph("down", "Choose settings section", Modifier.size(20.dp), Paper)
+        }
         key(section) {
         LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (section == "Playback") item {
-            Heading("Listening")
+            Heading("Listening", Modifier.padding(bottom = 8.dp))
             Action("Listening modes",{u.listeningModes()},c.str("activeMode"))
             Action("Library cleanup",{u.nav(Page("Library cleanup"))})
             AudioPreferences(u)

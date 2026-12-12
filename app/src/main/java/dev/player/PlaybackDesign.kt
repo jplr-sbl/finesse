@@ -109,6 +109,7 @@ fun SleeveStage(song: Song, maxSize: Int, tint: Color, playing: Boolean) {
     val lift by animateFloatAsState(if (playing) 1f else .92f, spring(.63f, 260f), label = "Playback size")
     val color by animateColorAsState(lerp(tint, LocalPanel.current, .38f), tween(480), label = "Album color")
     Box(Modifier.fillMaxWidth().height(maxSize.dp).clip(RoundedCornerShape(26.dp)).background(color)
+        .semantics { contentDescription = if (flip) "Show cover" else "Show album details" }
         .clickable(role = Role.Button, onClickLabel = if (flip) "Show cover" else "Show album details") { flip = !flip },
         contentAlignment = Alignment.Center) {
         val accent = LocalAccent.current

@@ -33,7 +33,7 @@ fun NowPlayingArtwork(u: Ui) {
     val duration = player.duration.coerceAtLeast(0)
     val position = player.currentPosition.coerceAtLeast(0)
     val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 452).coerceAtLeast(148))
+    val maxArt = minOf(u.c.optInt("artSize", 340), (height - 478).coerceAtLeast(146))
     Column(
         Modifier.fillMaxSize()
             .padding(top = 6.dp)
@@ -129,8 +129,8 @@ fun NowPlayingArtwork(u: Ui) {
                         "Details" -> u.trackDetails(s)
                         "Playlist" -> u.chooseList(listOf(s.id))
                     }
-                }) {
-                    Text(label)
+                }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                    Text(label, fontSize = 13.sp)
                 }
             }
 
